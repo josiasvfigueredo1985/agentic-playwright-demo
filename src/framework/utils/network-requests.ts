@@ -30,5 +30,13 @@ export function isMonitoredRequest(
 
 export function safeRequestUrl(request: Request): string {
   const url = new URL(request.url());
-  return `${url.origin}${url.pathname}`;
+  // Query strings are omitted so failures never leak search terms or tokens.
+  // The one exception is `rt`, the route parameter used by query-routed
+  // backends (e.g. Automation Test Store's index.php?rt=r/...): without it
+  // every monitored request reports the same bare path and the failing
+  // route is impossible to identify from the failure message.
+  const route = url.searchParams.get("rt");
+  return route
+    ? `${url.origin}${url.pathname}?rt=${encodeURIComponent(route).replaceAll("%2F", "/")}`
+    : `${url.origin}${url.pathname}`;
 }
