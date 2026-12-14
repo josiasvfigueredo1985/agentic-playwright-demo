@@ -279,7 +279,7 @@ The [Automation Test Store feature](src/business/features/automation-test-store/
 ## 📖 How to Use
 
 ### View Test Specifications
-Open [src/business/features/saucedemo/saucedemo.feature](src/business/features/saucedemo/saucedemo.feature) to see the 4 Sauce Demo scenarios:
+Open [src/business/features/shop/shop.feature](src/business/features/shop/shop.feature) to see the 4 local shop scenarios (SH-01…SH-04, the default project), ported from the Sauce Demo originals (SL-01…SL-04) in [src/business/features/saucedemo/saucedemo.feature](src/business/features/saucedemo/saucedemo.feature):
 - **Scenario 1:** Valid login with standard credentials
 - **Scenario 2:** Locked-out user cannot login
 - **Scenario 3:** Sort products by price
