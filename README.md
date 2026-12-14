@@ -41,9 +41,12 @@ Project Structure
 │       ├── fixtures/              # Shared Playwright fixtures
 │       ├── utils/                 # Response-wait, response-error and UI-error guards
 │       └── scripts/               # Agent launcher and its tests
+├── apps/
+│   └── shop/                      # Local shop test fixture (default target)
 ├── tests/
-│   ├── saucedemo/                 # Sauce Demo tests
-│   └── automation-test-store/     # Automation Test Store tests
+│   ├── shop/                      # Local shop tests (default project)
+│   ├── saucedemo/                 # Sauce Demo tests (opt-in, live site)
+│   └── automation-test-store/     # Automation Test Store tests (opt-in, live site)
 ├── .playwright-results/           # Reports and artifacts (git-ignored)
 ├── .github/skills/                # Agent skill documentation
 └── playwright.config.ts           # Test configuration
@@ -57,7 +60,7 @@ Project Structure
 
 Generated and updated specs group scenarios under a feature-named `test.describe`, use `test.beforeEach` for genuinely shared navigation, keep scenario assertions explicit, and use page or component objects for UI-specific actions. The agent also checks existing scenarios for duplication and may refactor directly related tests while preserving their behavior.
 
-The included examples target Sauce Demo and [Automation Test Store](https://automationteststore.com/). To add another application, add a named project with its URL and test directory in `playwright.config.ts`, and put its features in `src/business/features/<project-name>/` and tests in the matching test directory. Project names used with `--sut` must contain only letters, digits, hyphens, or underscores and start with a letter or digit.
+The default target is the in-repo local shop (`apps/shop/`), a tiny deterministic store mirroring the Sauce Demo flows. Sauce Demo and [Automation Test Store](https://automationteststore.com/) remain as **opt-in** examples against live third-party sites: they prove the approach works on apps we don't control, but their downtime or redesigns shouldn't fail this repo's default gate, so they run nightly/on demand instead of on every PR. To add another application, add a named project with its URL and test directory in `playwright.config.ts`, and put its features in `src/business/features/<project-name>/` and tests in the matching test directory. Project names used with `--sut` must contain only letters, digits, hyphens, or underscores and start with a letter or digit.
 
 ## 🚀 How to Run
 
@@ -105,12 +108,20 @@ On supported Linux distributions, if Chromium's system libraries are missing, in
 These commands are the same on all three platforms:
 
 ```bash
-# Run all tests
+# Run the default tests (local shop project; Playwright auto-starts the
+# shop via webServer, no live site or Docker needed)
 npm test
 
-# Run one SUT
+# Or run the shop yourself first — Playwright reuses a running shop
+docker compose up -d --wait   # or: npm run shop
+npm test
+docker compose down
+
+# Opt-in live-site projects (explicit selection enables them)
 npm test -- --project=saucedemo
 npm test -- --project=automation-test-store
+npm run test:external          # both live projects
+RUN_EXTERNAL=1 npm test        # shop + both live projects
 
 # View HTML report
 npx playwright show-report .playwright-results/report
@@ -122,9 +133,15 @@ npx playwright test --ui
 npm test -- --grep "login"
 ```
 
+The shop listens on `http://localhost:3000` by default. If that port is taken, point tests at another one (Playwright starts the shop there automatically; with Compose, keep `SHOP_PORT` in sync):
+
+```bash
+SHOP_URL=http://localhost:3001 npm test
+```
+
 ### GitHub Actions
 
-The Playwright workflow runs on pushes, pull requests, and manual dispatch. It installs dependencies and Chromium on the runner, checks the agent launcher, and runs all committed Playwright tests against the live applications in two shards. It does not invoke Copilot or require a Copilot token.
+The Playwright workflow runs on pushes, pull requests, and manual dispatch. It installs dependencies and Chromium on the runner, checks the agent launcher and the shop fixture (`npm run shop:test`), and runs the default local-shop project in two shards — Playwright's `webServer` starts the shop on the runner, so the gate needs no Docker and no live site. The live Sauce Demo / Automation Test Store projects run in the separate **External tests** workflow, nightly and on manual dispatch. Neither workflow invokes Copilot or requires a Copilot token.
 
 Shard blob reports are retained for one day and merged into an HTML report artifact retained for seven days. Non-pull-request runs publish the merged report to GitHub Pages; enable Pages with **GitHub Actions** as its source in repository settings. The `github-pages` deployment environment can be created in **Settings → Environments**; GitHub also creates it automatically when a workflow references it. Pull requests do not publish to Pages.
 
