@@ -3,7 +3,37 @@ const assert = require("node:assert/strict");
 const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { main } = require("./agentic-pw.cjs");
+const {
+  agentBranchName,
+  isAllowedAgentPath,
+  main,
+  parseArgs,
+  parsePorcelain,
+} = require("./agentic-pw.cjs");
+
+function fakeGit({ branch = "main", before = "", after = "", checkoutStatus = 0 } = {}) {
+  const calls = [];
+  let statusCalls = 0;
+  const git = (args) => {
+    calls.push(args);
+    if (args[0] === "rev-parse") return { status: 0, stdout: `${branch}\n` };
+    if (args[0] === "status") return { status: 0, stdout: statusCalls++ === 0 ? before : after };
+    if (args[0] === "checkout") return { status: checkoutStatus, stderr: checkoutStatus ? "branch exists" : "" };
+    return { status: 0, stdout: "" };
+  };
+  git.calls = calls;
+  return git;
+}
+
+function deps(git, extra = {}) {
+  return {
+    git,
+    now: () => new Date("2026-12-14T00:00:00Z"),
+    shortId: () => "abc123",
+    log: () => {},
+    ...extra,
+  };
+}
 
 function withDirectory(run) {
   const directory = mkdtempSync(path.join(os.tmpdir(), "agentic-pw-"));
@@ -24,8 +54,8 @@ test("stops without starting Copilot when features are absent or empty", () => {
   withDirectory((directory) => {
     const calls = [];
     const run = (...args) => calls.push(args);
-    assert.equal(main(run, path.join(directory, "missing")), 1);
-    assert.equal(main(run, directory), 1);
+    assert.equal(main(run, path.join(directory, "missing"), [], deps(fakeGit())), 1);
+    assert.equal(main(run, directory, [], deps(fakeGit())), 1);
     assert.equal(calls.length, 0);
   });
 });
@@ -43,7 +73,7 @@ test("starts Copilot for a feature even when no test directory exists", () => {
       calls.push({ command, args, options });
       if (calls.length === 1) complete(args.at(-1));
       return { status: 0 };
-    }, features);
+    }, features, [], deps(fakeGit()));
     assert.equal(result, 0);
     assert.equal(calls.length, 2);
     assert.match(calls[0].command, /^copilot(?:\.exe)?$/);
@@ -73,14 +103,14 @@ test("starts Copilot even when an existing feature changes without changing its 
       return { status: 0 };
     };
     writeFileSync(feature, "Scenario: [EX-01] Example\n  Then value is 1\n");
-    assert.equal(main(run, directory), 0);
+    assert.equal(main(run, directory, [], deps(fakeGit())), 0);
     writeFileSync(feature, "Scenario: [EX-01] Example\n  Then value is 2\n");
     let calls = 0;
     assert.equal(
       main((command, args) => {
         calls++;
         return run(command, args);
-      }, directory),
+      }, directory, [], deps(fakeGit())),
       0,
     );
     assert.equal(calls, 2);
@@ -109,6 +139,7 @@ test("limits a selected SUT to its feature folder, prompt, and Playwright projec
         },
         directory,
         ["--sut", "second"],
+        deps(fakeGit()),
       ),
       0,
     );
@@ -125,7 +156,7 @@ test("uses the repository root and relocated features by default", () => {
       calls.push({ command, args, options });
       if (calls.length === 1) complete(args.at(-1));
       return { status: 0 };
-    }),
+    }, undefined, [], deps(fakeGit())),
     0,
   );
   assert.equal(calls[0].options.cwd, path.resolve(__dirname, "..", "..", ".."));
@@ -147,7 +178,7 @@ test("processes all SUTs and runs all projects by default", () => {
         calls.push({ command, args });
         if (calls.length === 1) complete(args.at(-1));
         return { status: 0 };
-      }, directory),
+      }, directory, [], deps(fakeGit())),
       0,
     );
     assert.match(calls[0].args.at(-1), /all SUTs/);
@@ -176,7 +207,7 @@ test("fails closed without confirmation and propagates independent test failures
       "Feature: Example\n",
     );
     assert.throws(
-      () => main(() => ({ status: 0 }), directory),
+      () => main(() => ({ status: 0 }), directory, [], deps(fakeGit())),
       /did not confirm successful completion/,
     );
     assert.throws(
@@ -184,7 +215,7 @@ test("fails closed without confirmation and propagates independent test failures
         main((command, args) => {
           complete(args.at(-1), "failure");
           return { status: 0 };
-        }, directory),
+        }, directory, [], deps(fakeGit())),
       /invalid completion status/,
     );
     let calls = 0;
@@ -193,7 +224,7 @@ test("fails closed without confirmation and propagates independent test failures
         calls++;
         if (calls === 1) complete(args.at(-1));
         return { status: calls === 1 ? 0 : 4 };
-      }, directory),
+      }, directory, [], deps(fakeGit())),
       4,
     );
     assert.equal(calls, 2);
@@ -207,12 +238,154 @@ test("surfaces Copilot failures", () => {
       "Feature: Example\n",
     );
     assert.equal(
-      main(() => ({ status: 7 }), directory),
+      main(() => ({ status: 7 }), directory, [], deps(fakeGit())),
       7,
     );
     assert.throws(
-      () => main(() => ({ error: new Error("Copilot not found") }), directory),
+      () => main(() => ({ error: new Error("Copilot not found") }), directory, [], deps(fakeGit())),
       /Copilot not found/,
     );
   });
+});
+
+test("creates an agent branch from main and commits allowed changes with a structured message", () => {
+  withDirectory((directory) => {
+    mkdirSync(path.join(directory, "shop"));
+    writeFileSync(path.join(directory, "shop", "shop.feature"), "Scenario: [SH-01] Login\n");
+    mkdirSync(path.join(directory, "tests", "shop"), { recursive: true });
+    writeFileSync(path.join(directory, "tests", "shop", "shop.spec.ts"), "test('[SH-01] login', () => {});\n");
+    const git = fakeGit({ branch: "main", after: "?? tests/shop/shop.spec.ts\0" });
+    const logs = [];
+    const prompts = [];
+    const result = main((command, args) => {
+      if (/^copilot/.test(command)) {
+        prompts.push(args.at(-1));
+        complete(args.at(-1));
+      }
+      return { status: 0 };
+    }, directory, ["--sut", "shop"], deps(git, { cwd: directory, log: (line) => logs.push(line) }));
+    assert.equal(result, 0);
+    assert.deepEqual(
+      git.calls.find((args) => args[0] === "checkout"),
+      ["checkout", "-b", "agent/shop-20261214-abc123"],
+    );
+    assert.match(prompts[0], /You are on branch agent\/shop-20261214-abc123/);
+    assert.match(prompts[0], /Do not switch branches, commit, or push/);
+    assert.deepEqual(
+      git.calls.find((args) => args[0] === "add"),
+      ["add", "--", "tests/shop/shop.spec.ts"],
+    );
+    const commit = git.calls.find((args) => args[0] === "commit");
+    assert.equal(commit[2], "test(agent): sync shop scenarios");
+    assert.match(commit[4], /Scenario IDs: SH-01/);
+    assert.match(commit[4], /- tests\/shop\/shop\.spec\.ts/);
+    assert.match(commit[4], /Verification: npm test -- --project=shop \(passed\)/);
+    assert.match(logs.join("\n"), /gh pr create --base main --head agent\/shop-20261214-abc123/);
+  });
+});
+
+test("refuses a dirty tree and a detached HEAD before starting Copilot", () => {
+  withDirectory((directory) => {
+    writeFileSync(path.join(directory, "example.feature"), "Feature: Example\n");
+    let started = false;
+    const run = () => { started = true; return { status: 0 }; };
+    assert.throws(
+      () => main(run, directory, [], deps(fakeGit({ before: " M README.md\0" }))),
+      /dirty working tree[\s\S]*README\.md/,
+    );
+    assert.throws(
+      () => main(run, directory, [], deps(fakeGit({ branch: "HEAD" }))),
+      /detached HEAD/,
+    );
+    assert.equal(started, false);
+  });
+});
+
+test("refuses to run when the agent branch cannot be created", () => {
+  withDirectory((directory) => {
+    writeFileSync(path.join(directory, "example.feature"), "Feature: Example\n");
+    let started = false;
+    assert.throws(
+      () => main(() => { started = true; return { status: 0 }; }, directory, [],
+        deps(fakeGit({ checkoutStatus: 1 }))),
+      /Creating agent branch agent\/all-20261214-abc123 failed: branch exists/,
+    );
+    assert.equal(started, false);
+  });
+});
+
+test("--allow-dirty runs but excludes pre-existing changes from the agent commit", () => {
+  withDirectory((directory) => {
+    mkdirSync(path.join(directory, "tests"), { recursive: true });
+    writeFileSync(path.join(directory, "example.feature"), "Scenario: [EX-01] Example\n");
+    writeFileSync(path.join(directory, "tests", "example.spec.ts"), "test('[EX-01] x', () => {});\n");
+    const git = fakeGit({
+      before: " M README.md\0",
+      after: " M README.md\0?? tests/example.spec.ts\0",
+    });
+    const result = main((command, args) => {
+      if (/^copilot/.test(command)) complete(args.at(-1));
+      return { status: 0 };
+    }, directory, ["--allow-dirty"], deps(git, { cwd: directory }));
+    assert.equal(result, 0);
+    assert.deepEqual(
+      git.calls.find((args) => args[0] === "add"),
+      ["add", "--", "tests/example.spec.ts"],
+    );
+  });
+});
+
+test("refuses to commit changes outside the allowed paths", () => {
+  withDirectory((directory) => {
+    writeFileSync(path.join(directory, "example.feature"), "Feature: Example\n");
+    const git = fakeGit({ after: " M package.json\0" });
+    const result = main((command, args) => {
+      if (/^copilot/.test(command)) complete(args.at(-1));
+      return { status: 0 };
+    }, directory, [], deps(git, { cwd: directory }));
+    assert.equal(result, 1);
+    assert.equal(git.calls.some((args) => args[0] === "commit"), false);
+  });
+});
+
+test("reuses an existing agent branch and --pr pushes and creates the PR", () => {
+  withDirectory((directory) => {
+    mkdirSync(path.join(directory, "tests"), { recursive: true });
+    writeFileSync(path.join(directory, "example.feature"), "Scenario: [EX-01] Example\n");
+    writeFileSync(path.join(directory, "tests", "example.spec.ts"), "test('[EX-01] x', () => {});\n");
+    const git = fakeGit({ branch: "agent/shop-20261214-abc123", after: "?? tests/example.spec.ts\0" });
+    const commands = [];
+    const result = main((command, args) => {
+      commands.push([command, ...args]);
+      if (/^copilot/.test(command)) complete(args.at(-1));
+      return { status: 0 };
+    }, directory, ["--pr"], deps(git, { cwd: directory }));
+    assert.equal(result, 0);
+    assert.equal(git.calls.some((args) => args[0] === "checkout"), false);
+    assert.ok(commands.some((args) => args.join(" ") === "git push -u origin agent/shop-20261214-abc123"));
+    assert.ok(commands.some((args) => args[0] === "gh" && args[1] === "pr" && args.includes("--base") && args.includes("main")));
+  });
+});
+
+test("parses launcher arguments, branch names, porcelain status, and allowed paths", () => {
+  assert.deepEqual(parseArgs([]), { sut: undefined, allowDirty: false, pr: false });
+  assert.deepEqual(
+    parseArgs(["--allow-dirty", "--sut", "shop", "--pr"]),
+    { sut: "shop", allowDirty: true, pr: true },
+  );
+  assert.throws(() => parseArgs(["--unknown"]), /Usage:/);
+  assert.throws(() => parseArgs(["--sut", "shop", "--sut", "other"]), /Usage:/);
+  assert.equal(
+    agentBranchName("shop", new Date("2026-12-14T00:00:00Z"), "abc123"),
+    "agent/shop-20261214-abc123",
+  );
+  assert.deepEqual(parsePorcelain(" M README.md\0R  tests/new.spec.ts\0tests/old.spec.ts\0"), [
+    { status: " M", path: "README.md" },
+    { status: "R ", path: "tests/new.spec.ts", originalPath: "tests/old.spec.ts" },
+  ]);
+  assert.equal(isAllowedAgentPath("tests/shop/shop.spec.ts"), true);
+  assert.equal(isAllowedAgentPath("src/business/pages/shop/login.page.ts"), true);
+  assert.equal(isAllowedAgentPath("playwright.config.ts"), true);
+  assert.equal(isAllowedAgentPath("package.json"), false);
+  assert.equal(isAllowedAgentPath("src/framework/fixtures/base.ts"), false);
 });

@@ -6,6 +6,7 @@
     "test": "playwright test",
     "test:shop": "playwright test --project=shop",
     "test:external": "playwright test --project=saucedemo --project=automation-test-store",
+    "test:launcher": "node --test src/framework/scripts/agentic-pw.test.cjs",
     "agentic-pw": "node src/framework/scripts/agentic-pw.cjs",
     "shop": "node apps/shop/server.mjs",
     "shop:test": "node --test apps/shop/server.test.mjs"
