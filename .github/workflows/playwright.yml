@@ -37,6 +37,12 @@ jobs:
       - name: Test agent launcher
         run: node --test src/framework/scripts/agentic-pw.test.cjs
 
+      - name: Test local shop fixture
+        run: npm run shop:test
+
+      # Default gate: local shop project only (deterministic, offline).
+      # Live Sauce Demo / Automation Test Store projects are opt-in and run
+      # in the external-tests workflow (nightly/manual), not here.
       - name: Run Playwright tests
         run: npm test -- --reporter=blob,list --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
 
