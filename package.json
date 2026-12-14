@@ -1,15 +1,26 @@
 {
   "name": "agentic-playwright-demo",
   "version": "1.0.0",
-  "main": "index.js",
+  "description": "Spec-driven agentic Playwright testing: QA owns Gherkin intent, an agent explores the app and implements tests with page/component objects.",
   "scripts": {
     "test": "playwright test",
     "agentic-pw": "node src/framework/scripts/agentic-pw.cjs"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
+  "keywords": [
+    "playwright",
+    "typescript",
+    "test-automation",
+    "agentic-testing",
+    "ai-testing",
+    "bdd",
+    "gherkin",
+    "quality-engineering"
+  ],
+  "author": "Josias Valentim de Figueredo (https://github.com/josiasvfigueredo1985)",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
     "@types/node": "^26.6.6",

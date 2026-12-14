@@ -63,7 +63,7 @@ The included examples target Sauce Demo and [Automation Test Store](https://auto
 
 ### Prerequisites
 ```bash
-node --version  # v20+
+node --version  # v22+
 npm --version
 ```
 
