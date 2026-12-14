@@ -18,6 +18,9 @@
   ],
   "author": "Josias Valentim de Figueredo (https://github.com/josiasvfigueredo1985)",
   "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
     "@types/node": "^26.6.6",
