@@ -19,6 +19,13 @@ function describeExpectation(expected: ExpectedNetworkError): string {
   return `${expected.status === undefined ? "a GraphQL errors payload" : `HTTP ${expected.status}`} for ${target}`;
 }
 
+/** Failure texts for requests the browser/app cancelled, not backend errors. */
+const CLIENT_ABORTED = new Set(["net::ERR_ABORTED", "NS_BINDING_ABORTED"]);
+
+function isClientAborted(errorText: string): boolean {
+  return CLIENT_ABORTED.has(errorText.trim());
+}
+
 function graphqlOperations(request: Request, url: URL): (string | null)[] {
   if (request.method() === "GET") return [url.searchParams.get("operationName")];
   const body = request.postData();
@@ -151,10 +158,18 @@ export class ResponseErrorGuard {
   private readonly onFailed = (request: Request) => {
     const expected = this.claimed.get(request);
     this.claimed.delete(request);
+    const errorText = request.failure()?.errorText ?? "unknown error";
     if (expected) {
-      this.reportMismatch(expected, `the request failed before completing (${request.failure()?.errorText ?? "unknown error"})`);
+      this.reportMismatch(expected, `the request failed before completing (${errorText})`);
+    } else if (isClientAborted(errorText)) {
+      // The browser cancelled this request itself — navigation, page unload,
+      // or the app superseding an in-flight call (e.g. Automation Test
+      // Store's banner XHRs racing the next click). That is not a backend
+      // error and must not fail the test. Genuine failures (DNS, connection
+      // refused/reset, TLS, timeouts) still report below, and an armed
+      // expected error still mismatches above.
     } else if (isMonitoredRequest(request, this.endpoints, this.monitorGraphql) && !this.isAllowed(request)) {
-      this.report(`[network] Request failed: ${safeRequestUrl(request)} (${request.failure()?.errorText ?? "unknown error"})`);
+      this.report(`[network] Request failed: ${safeRequestUrl(request)} (${errorText})`);
     }
     this.responses.delete(request);
   };

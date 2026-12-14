@@ -2,7 +2,12 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
-  fullyParallel: false,
+  // fullyParallel lets CI sharding split individual tests across shards.
+  // With it off, sharding is per-file and shard 2/2 received 0 of 9 tests,
+  // passing vacuously while shard 1/2 ran everything. Tests are
+  // independent (fresh context + beforeEach navigation), and workers: 1
+  // still serializes execution within each shard.
+  fullyParallel: true,
   workers: 1,
   reporter: [
     ["html", { outputFolder: ".playwright-results/report", open: "never" }],
