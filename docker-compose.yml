@@ -1,0 +1,27 @@
+# Local shop test fixture (apps/shop/) — deterministic default test target.
+#
+#   docker compose up -d --wait   # start shop, wait for healthcheck
+#   npm test                      # Playwright reuses the running shop
+#   docker compose down
+#
+# Without Docker, `npm test` auto-starts the shop via Playwright's
+# webServer block, and `npm run shop` runs it standalone.
+# Override the host port with SHOP_PORT (keep SHOP_URL in sync for tests):
+#   SHOP_PORT=3001 docker compose up -d --wait
+#   SHOP_URL=http://localhost:3001 npm test
+services:
+  shop:
+    build:
+      context: ./apps/shop
+    image: agentic-playwright-shop
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+    ports:
+      - "${SHOP_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 2s

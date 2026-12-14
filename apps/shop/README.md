@@ -25,12 +25,18 @@ node apps/shop/server.mjs
 PORT=3001 node apps/shop/server.mjs   # custom port
 ```
 
-Or with Docker (compose wiring for the whole repo is issue #5):
+Or with Docker Compose from the repo root (issue #5):
 
 ```bash
-docker build -t local-shop apps/shop
-docker run --rm -p 3000:3000 local-shop
+docker compose up -d --wait   # http://localhost:3000, healthcheck-gated
+npm test                      # Playwright reuses the running shop
+docker compose down
 ```
+
+`SHOP_PORT=3001 docker compose up -d --wait` changes the host port (keep
+`SHOP_URL=http://localhost:3001` in sync for tests). You usually don't need
+Compose at all: `npm test` auto-starts the shop via Playwright's
+`webServer` block, locally and in CI.
 
 Smoke tests for the fixture itself:
 
