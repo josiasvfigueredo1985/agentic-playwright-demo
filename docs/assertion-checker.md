@@ -24,8 +24,7 @@ npm run test:assertions
 ```
 
 Exit codes: `0` pass, `1` violations, `2` usage/git error.
-`--json` gives machine-readable output for CI (wired up in issue #10);
-`--help` lists every option.
+`--json` gives machine-readable output; `--help` lists every option.
 
 ## What fails
 
@@ -59,13 +58,23 @@ assertion such as `expect(page).not.toHaveURL(...)` for a locked-out
 login. `.not.` only fails when it softens an assertion that already
 existed.
 
-## Intentional removals
+## CI gate and intentional removals
+
+The `guardrails` workflow (`.github/workflows/guardrails.yml`, issue
+#10) runs this checker on every PR against the base branch, after
+running the checker's own unit tests, and posts the result to the job
+step summary. Violations fail the PR.
 
 Retiring a scenario or refactoring an assertion into a helper outside
 the scanned paths will fail this check **on purpose**. That is the
-point: a human overrides explicitly (CI override label, issue #10) and
-accounts for the change in the PR template's assertions section,
-instead of the removal slipping through unnoticed.
+point: a human overrides explicitly by applying the
+**`assertion-change-approved`** label — the label toggle re-runs the
+workflow, the failure becomes a warning, and the override stays
+visible in the PR history — and accounts for the change in the PR
+template's assertions section, instead of the removal slipping
+through unnoticed. Only violations (exit `1`) can be overridden; a
+checker/git error (exit `2`) always fails, so the label can never mask
+a broken gate.
 
 ## Known limits (v1, mechanical by design)
 
