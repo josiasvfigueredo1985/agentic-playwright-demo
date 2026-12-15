@@ -143,6 +143,8 @@ SHOP_URL=http://localhost:3001 npm test
 
 The Playwright workflow runs on pushes, pull requests, and manual dispatch. It installs dependencies and Chromium on the runner, checks the agent launcher and the shop fixture (`npm run shop:test`), and runs the default local-shop project in two shards — Playwright's `webServer` starts the shop on the runner, so the gate needs no Docker and no live site. The live Sauce Demo / Automation Test Store projects run in the separate **External tests** workflow, nightly and on manual dispatch. Neither workflow invokes Copilot or requires a Copilot token.
 
+**Retries and traces:** CI runs with one retry (`retries: process.env.CI ? 1 : 0` in `playwright.config.ts`), which is what makes `trace: "on-first-retry"` produce a trace for a flaky CI failure — without retries that setting was dead config and no trace was ever captured. Locally retries stay at 0 on purpose: fail fast, see the real failure immediately, and never let a retry mask a bug you are actively debugging (a screenshot is still captured on local failure). A CI test that passes only on retry is a flake signal to triage, not a pass to ignore.
+
 Shard blob reports are retained for one day and merged into an HTML report artifact retained for seven days. Non-pull-request runs publish the merged report to GitHub Pages; enable Pages with **GitHub Actions** as its source in repository settings. The `github-pages` deployment environment can be created in **Settings → Environments**; GitHub also creates it automatically when a workflow references it. Pull requests do not publish to Pages.
 
 GitHub Pages reports may be publicly accessible and can contain test data or screenshots. Use only synthetic data and review reports before sharing. Generate and commit updated tests before relying on CI.
@@ -298,7 +300,7 @@ npm test
 Tests run against the live configured applications. Results include:
 - HTML report: `.playwright-results/report/index.html`
 - Screenshots (on failure only)
-- Traces and videos (on retry)
+- Traces (CI only, captured on the first retry; locally retries are 0, so use the failure screenshot)
 
 ## 🔄 How to Regenerate Specs
 
