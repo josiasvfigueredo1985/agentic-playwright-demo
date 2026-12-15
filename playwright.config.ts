@@ -34,6 +34,13 @@ export default defineConfig({
   // still serializes execution within each shard.
   fullyParallel: true,
   workers: 1,
+  // One retry in CI only, so `trace: "on-first-retry"` below actually
+  // produces a trace for a flaky failure instead of being dead config.
+  // Locally retries stay 0: fail fast, see the real failure immediately,
+  // and never let a retry mask a bug you are actively debugging.
+  // A CI test that passes only on retry is a flake signal to triage,
+  // not a pass to ignore (Phase 3 retry telemetry builds on this).
+  retries: process.env.CI ? 1 : 0,
   reporter: [
     ["html", { outputFolder: ".playwright-results/report", open: "never" }],
     ["list"],
