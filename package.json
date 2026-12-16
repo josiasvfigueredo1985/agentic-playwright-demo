@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Spec-driven agentic Playwright testing: QA owns Gherkin intent, an agent explores the app and implements tests with page/component objects.",
   "scripts": {
-    "test": "playwright test",
+    "test": "playwright test --project=shop",
     "test:shop": "playwright test --project=shop",
     "test:external": "playwright test --project=saucedemo --project=automation-test-store",
     "test:launcher": "node --test src/framework/scripts/agentic-pw.test.cjs",

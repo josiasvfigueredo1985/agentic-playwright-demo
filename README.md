@@ -117,11 +117,12 @@ docker compose up -d --wait   # or: npm run shop
 npm test
 docker compose down
 
-# Opt-in live-site projects (explicit selection enables them)
-npm test -- --project=saucedemo
-npm test -- --project=automation-test-store
+# Opt-in live-site projects (all projects are always defined in
+# playwright.config.ts; `npm test` selects only the shop project)
+npx playwright test --project=saucedemo
+npx playwright test --project=automation-test-store
 npm run test:external          # both live projects
-RUN_EXTERNAL=1 npm test        # shop + both live projects
+npx playwright test            # shop + both live projects
 
 # View HTML report
 npx playwright show-report .playwright-results/report
