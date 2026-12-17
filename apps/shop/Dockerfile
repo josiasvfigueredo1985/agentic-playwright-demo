@@ -1,5 +1,5 @@
 # Local shop test fixture — no dependencies, no build step.
-FROM node:22-alpine
+FROM node:24-alpine
 
 WORKDIR /app
 COPY server.mjs ./
