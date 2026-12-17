@@ -45,7 +45,6 @@ Project Structure
 │   └── shop/                      # Local shop test fixture (default target)
 ├── tests/
 │   ├── shop/                      # Local shop tests (default project)
-│   ├── saucedemo/                 # Sauce Demo tests (opt-in, live site)
 │   └── automation-test-store/     # Automation Test Store tests (opt-in, live site)
 ├── .playwright-results/           # Reports and artifacts (git-ignored)
 ├── .github/skills/                # Agent skill documentation
@@ -60,7 +59,7 @@ Project Structure
 
 Generated and updated specs group scenarios under a feature-named `test.describe`, use `test.beforeEach` for genuinely shared navigation, keep scenario assertions explicit, and use page or component objects for UI-specific actions. The agent also checks existing scenarios for duplication and may refactor directly related tests while preserving their behavior.
 
-The default target is the in-repo local shop (`apps/shop/`), a tiny deterministic store mirroring the Sauce Demo flows. Sauce Demo and [Automation Test Store](https://automationteststore.com/) remain as **opt-in** examples against live third-party sites: they prove the approach works on apps we don't control, but their downtime or redesigns shouldn't fail this repo's default gate, so they run nightly/on demand instead of on every PR. To add another application, add a named project with its URL and test directory in `playwright.config.ts`, and put its features in `src/business/features/<project-name>/` and tests in the matching test directory. Project names used with `--sut` must contain only letters, digits, hyphens, or underscores and start with a letter or digit.
+The default target is the in-repo local shop (`apps/shop/`), a tiny deterministic store. [Automation Test Store](https://automationteststore.com/) remains as an **opt-in** example against a live third-party site: it proves the approach works on an app we don't control, but its downtime or redesigns shouldn't fail this repo's default gate, so it runs nightly/on demand instead of on every PR. To add another application, add a named project with its URL and test directory in `playwright.config.ts`, and put its features in `src/business/features/<project-name>/` and tests in the matching test directory. Project names used with `--sut` must contain only letters, digits, hyphens, or underscores and start with a letter or digit.
 
 ## 🚀 How to Run
 
@@ -119,10 +118,9 @@ docker compose down
 
 # Opt-in live-site projects (all projects are always defined in
 # playwright.config.ts; `npm test` selects only the shop project)
-npx playwright test --project=saucedemo
 npx playwright test --project=automation-test-store
-npm run test:external          # both live projects
-npx playwright test            # shop + both live projects
+npm run test:external          # live Automation Test Store project
+npx playwright test            # shop + live project
 
 # View HTML report
 npx playwright show-report .playwright-results/report
@@ -142,7 +140,7 @@ SHOP_URL=http://localhost:3001 npm test
 
 ### GitHub Actions
 
-The Playwright workflow runs on pushes, pull requests, and manual dispatch. It installs dependencies and Chromium on the runner, checks the agent launcher and the shop fixture (`npm run shop:test`), and runs the default local-shop project in two shards — Playwright's `webServer` starts the shop on the runner, so the gate needs no Docker and no live site. The live Sauce Demo / Automation Test Store projects run in the separate **External tests** workflow, nightly and on manual dispatch. Neither workflow invokes Copilot or requires a Copilot token.
+The Playwright workflow runs on pushes, pull requests, and manual dispatch. It installs dependencies and Chromium on the runner, checks the agent launcher and the shop fixture (`npm run shop:test`), and runs the default local-shop project in two shards — Playwright's `webServer` starts the shop on the runner, so the gate needs no Docker and no live site. The live Automation Test Store project runs in the separate **External tests** workflow, nightly and on manual dispatch. Neither workflow invokes Copilot or requires a Copilot token.
 
 **Retries and traces:** CI runs with one retry (`retries: process.env.CI ? 1 : 0` in `playwright.config.ts`), which is what makes `trace: "on-first-retry"` produce a trace for a flaky CI failure — without retries that setting was dead config and no trace was ever captured. Locally retries stay at 0 on purpose: fail fast, see the real failure immediately, and never let a retry mask a bug you are actively debugging (a screenshot is still captured on local failure). A CI test that passes only on retry is a flake signal to triage, not a pass to ignore.
 
@@ -164,7 +162,7 @@ npm run agentic-pw
 To synchronize only one SUT:
 
 ```bash
-npm run agentic-pw -- --sut saucedemo
+npm run agentic-pw -- --sut automation-test-store
 ```
 
 The launcher never runs Copilot on `main` (or `master`): from a clean checkout it first creates an `agent/<sut>-<date>-<shortid>` branch (reusing the current branch if you are already on an `agent/*` branch), and it refuses to run on a detached HEAD or with a dirty working tree. Pass `--allow-dirty` explicitly to override the dirty-tree refusal; pre-existing changes are then excluded from the agent commit. After independent verification passes, the launcher commits only changes under `tests/`, `src/business/pages/`, `src/business/features/`, or `playwright.config.ts` — anything else blocks the commit and stays on the agent branch for inspection — with a structured message (scenario IDs, files changed, verification result), then prints the `git push` + `gh pr create` command. Pass `--pr` to run that push and PR creation automatically; PR creation is opt-in, branch + commit is the guardrail.
@@ -258,7 +256,7 @@ Errors observed during the bounded wait fail the click. An error arriving after 
 
 ### UI error guard
 
-The UI guard observes DOM changes on the fixture page and its frames for visible elements matching `[role='alert']` by default. It records non-empty alert text, including alerts removed before teardown, and fails the next guarded click or fixture teardown unless the exact trimmed message is explicitly allowed. Global defaults are in `UI_CONFIG` in `src/framework/fixtures/ui.ts`. The Sauce Demo locked-out message is globally allowed, so it will not fail any test when displayed; remove it from the global list if it should be detected outside that negative scenario. The negative scenario still asserts the message.
+The UI guard observes DOM changes on the fixture page and its frames for visible elements matching `[role='alert']` by default. It records non-empty alert text, including alerts removed before teardown, and fails the next guarded click or fixture teardown unless the exact trimmed message is explicitly allowed. Global defaults are in `UI_CONFIG` in `src/framework/fixtures/ui.ts`. The shop locked-out message is globally allowed, so it will not fail any test when displayed; remove it from the global list if it should be detected outside that negative scenario. The negative scenario still asserts the message.
 
 To cover application-specific error elements or override expected messages, configure the test or its `describe` block:
 
@@ -284,7 +282,7 @@ The [Automation Test Store feature](src/business/features/automation-test-store/
 ## 📖 How to Use
 
 ### View Test Specifications
-Open [src/business/features/shop/shop.feature](src/business/features/shop/shop.feature) to see the 4 local shop scenarios (SH-01…SH-04, the default project), ported from the Sauce Demo originals (SL-01…SL-04) in [src/business/features/saucedemo/saucedemo.feature](src/business/features/saucedemo/saucedemo.feature):
+Open [src/business/features/shop/shop.feature](src/business/features/shop/shop.feature) to see the 4 local shop scenarios (SH-01…SH-04, the default project), (SH-01…SH-04):
 - **Scenario 1:** Valid login with standard credentials
 - **Scenario 2:** Locked-out user cannot login
 - **Scenario 3:** Sort products by price
@@ -305,11 +303,11 @@ Tests run against the live configured applications. Results include:
 
 ## 🔄 How to Regenerate Specs
 
-Use this workflow when `src/business/features/saucedemo/saucedemo.feature` is missing or needs to be recreated from scratch.
+Use this workflow when a feature file under `src/business/features/<sut>/` is missing or needs to be recreated from scratch.
 
 ### Step 1: Identify Test Scenarios
 
-Explore the application and document key user workflows. For Sauce Demo, identify:
+Explore the application and document key user workflows, for example:
 - **Login flows** (success, failure cases)
 - **Product interactions** (browse, sort, filter)
 - **Shopping cart** (add, remove, checkout)
@@ -317,7 +315,7 @@ Explore the application and document key user workflows. For Sauce Demo, identif
 
 ### Step 2: Create Spec File in Gherkin Format
 
-Create `src/business/features/saucedemo/saucedemo.feature` with the following structure:
+Create `src/business/features/<sut>/<sut>.feature` with the following structure:
 
 ```gherkin
 Feature: Application Name
@@ -325,12 +323,12 @@ Feature: Application Name
   I want to [action]
   So that I can [benefit]
 
-  Scenario: [SL-01] Descriptive scenario name
+  Scenario: [XX-01] Descriptive scenario name
     Given I am in a starting state
     When I perform an action
     Then I should see expected result
 
-  Scenario: [SL-02] Another scenario
+  Scenario: [XX-02] Another scenario
     Given precondition
     And another precondition
     When I do something
@@ -341,7 +339,7 @@ Feature: Application Name
 
 **Gherkin Structure:**
 - **Feature:** High-level description of the application
-- **Scenario:** Individual test case with a unique bracketed ID, such as `[SL-01]`
+- **Scenario:** Individual test case with a unique bracketed ID, such as `[SH-01]`
 - **Given:** Initial conditions (setup)
 - **When:** Actions taken by the user
 - **Then:** Expected outcomes
@@ -356,33 +354,33 @@ Write 4-5 core scenarios covering:
 3. **Feature interaction** — Sorting, filtering, forms
 4. **End-to-end** — Multi-step workflow (cart → checkout)
 
-**Example for Sauce Demo:**
+**Example for the local shop:**
 
 ```gherkin
-Scenario: [SL-01] Valid login with standard credentials
-  Given I am on the Sauce Demo login page
+Scenario: [SH-01] Valid login with standard credentials
+  Given I am on the shop login page
   When I enter username "standard_user"
   And I enter password "secret_sauce"
   And I click the Login button
   Then I should be authenticated
   And I should be redirected to the inventory page
 
-Scenario: [SL-02] Login attempt with locked-out user
-  Given I am on the Sauce Demo login page
+Scenario: [SH-02] Login attempt with locked-out user
+  Given I am on the shop login page
   When I enter username "locked_out_user"
   And I enter password "secret_sauce"
   And I click the Login button
   Then I should remain on the login page
   And I should see the error message "Epic sadface: Sorry, this user has been locked out."
 
-Scenario: [SL-03] Sort products by price ascending
+Scenario: [SH-03] Sort products by price ascending
   Given I am authenticated as "standard_user"
   And I am viewing the product catalog
   When I sort the products by "Price (low to high)"
   Then the first product should be "Sauce Labs Onesie"
   And the price should be "$7.99"
 
-Scenario: [SL-04] Complete end-to-end checkout flow
+Scenario: [SH-04] Complete end-to-end checkout flow
   Given I am authenticated as "standard_user"
   And I am viewing the product catalog
   When I add "Sauce Labs Backpack" to the cart
@@ -401,7 +399,7 @@ Scenario: [SL-04] Complete end-to-end checkout flow
 
 ### Step 4: Save Spec File
 
-Save the file as `src/business/features/saucedemo/saucedemo.feature` (must use `.feature` extension for Gherkin format).
+Save the file as `src/business/features/<sut>/<sut>.feature` (must use `.feature` extension for Gherkin format).
 
 ### Step 5: Ask the Agent to Generate Tests
 
@@ -415,16 +413,16 @@ npm test
 
 If tests fail, run `npm run agentic-pw` to ask the agent to investigate and revalidate them.
 
-**Result:** `src/business/features/saucedemo/saucedemo.feature` is the source of truth for the agent-generated tests. Review the agent's changes and test results.
+**Result:** the feature file is the source of truth for the agent-generated tests. Review the agent's changes and test results.
 
 ## ➕ How to Add More Tests
 
 ### 1. Add Scenario to Spec File
 
-Edit [src/business/features/saucedemo/saucedemo.feature](src/business/features/saucedemo/saucedemo.feature) and add a new Gherkin scenario:
+Edit the SUT feature file (e.g. [src/business/features/shop/shop.feature](src/business/features/shop/shop.feature)) and add a new Gherkin scenario:
 
 ```gherkin
-Scenario: [SL-05] Your new test scenario
+Scenario: [SH-05] Your new test scenario
   Given I am on the login page
   When I perform some action
   Then I should see expected result
@@ -451,7 +449,7 @@ npm test
 
 1. **Add to spec:**
 ```gherkin
-Scenario: [SL-05] User can logout
+Scenario: [SH-05] User can logout
   Given I am authenticated as "standard_user"
   When I click the logout menu
   And I click the logout button

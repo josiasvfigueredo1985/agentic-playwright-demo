@@ -5,7 +5,7 @@
   "scripts": {
     "test": "playwright test --project=shop",
     "test:shop": "playwright test --project=shop",
-    "test:external": "playwright test --project=saucedemo --project=automation-test-store",
+    "test:external": "playwright test --project=automation-test-store",
     "test:launcher": "node --test src/framework/scripts/agentic-pw.test.cjs",
     "agentic-pw": "node src/framework/scripts/agentic-pw.cjs",
     "check:assertions": "node src/framework/scripts/check-assertions.cjs",
