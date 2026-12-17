@@ -41,7 +41,7 @@ jobs:
         run: npm run shop:test
 
       # Default gate: local shop project only (deterministic, offline).
-      # Live Sauce Demo / Automation Test Store projects are opt-in and run
+      # Live Automation Test Store project is opt-in and runs
       # in the external-tests workflow (nightly/manual), not here.
       - name: Run Playwright tests
         run: npm test -- --reporter=blob,list --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}

@@ -10,10 +10,10 @@ const shop = new URL(shopUrl);
 const shopIsLocal = ["localhost", "127.0.0.1", "::1"].includes(shop.hostname);
 const shopPort = shop.port || "3000";
 
-// Live third-party targets (saucedemo, automation-test-store) are always
-// defined below, but they are opt-in at selection time, not at definition
+// The live third-party target (automation-test-store) is always
+// defined below, but it is opt-in at selection time, not at definition
 // time: `npm test` selects only the shop project (see package.json), and
-// the live projects run via `npm run test:external` or an explicit
+// the live project runs via `npm run test:external` or an explicit
 // `--project=...` (nightly/manual CI). A green default run must mean the
 // same thing every time, and someone else's downtime or redesign should
 // not read as this repo's flake.
@@ -29,7 +29,7 @@ const shopPort = shop.port || "3000";
 export default defineConfig({
   testDir: "./tests",
   // fullyParallel lets CI sharding split individual tests across shards.
-  // With it off, sharding is per-file and shard 2/2 received 0 of 9 tests,
+  // With it off, sharding is per-file and shard 2/2 received 0 tests,
   // passing vacuously while shard 1/2 ran everything. Tests are
   // independent (fresh context + beforeEach navigation), and workers: 1
   // still serializes execution within each shard.
@@ -76,11 +76,6 @@ export default defineConfig({
       name: "shop",
       testDir: "./tests/shop",
       use: { baseURL: shopUrl, testIdAttribute: "data-testid" },
-    },
-    {
-      name: "saucedemo",
-      testDir: "./tests/saucedemo",
-      use: { baseURL: "https://saucedemo.com", testIdAttribute: "data-test" },
     },
     {
       name: "automation-test-store",
