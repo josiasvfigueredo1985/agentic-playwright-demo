@@ -20,12 +20,12 @@ jobs:
         shardTotal: [2]
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -41,14 +41,14 @@ jobs:
         run: npm run shop:test
 
       # Default gate: local shop project only (deterministic, offline).
-      # Live Sauce Demo / Automation Test Store projects are opt-in and run
+      # Live Automation Test Store project is opt-in and runs
       # in the external-tests workflow (nightly/manual), not here.
       - name: Run Playwright tests
         run: npm test -- --reporter=blob,list --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
 
       - name: Upload blob report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: blob-report-${{ matrix.shardIndex }}
           path: blob-report/
@@ -62,19 +62,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
         run: npm ci
 
       - name: Download blob reports
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: all-blob-reports
           pattern: blob-report-*
@@ -86,7 +86,7 @@ jobs:
           PLAYWRIGHT_HTML_OPEN: never
 
       - name: Upload Playwright report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: playwright-report/
@@ -95,7 +95,7 @@ jobs:
   deploy-report:
     name: Publish report to GitHub Pages
     needs: merge-reports
-    if: ${{ always() && needs.merge-reports.result == 'success' && github.event_name != 'pull_request' }}
+    if: ${{ always() && needs.merge-reports.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -104,24 +104,25 @@ jobs:
       contents: read
       pages: write
       id-token: write
+      actions: read
     steps:
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Download Playwright report
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: playwright-report
           path: report-artifact
 
       - name: Upload report to GitHub Pages
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: report-artifact
 
       - name: Deploy report
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
       - name: Publish report URL
         run: |
