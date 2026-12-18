@@ -41,3 +41,20 @@ Feature: Local Shop E-commerce Application
     And I complete the purchase
     Then I should see the confirmation message "Thank you for your order!"
     And I should be on the order complete page
+
+  @hands-on
+  Scenario: [SH-05] Checkout overview shows item total, tax and total
+    Given I am authenticated as "standard_user"
+    And I am viewing the product catalog
+    When I add "Sauce Labs Fleece Jacket" to the cart
+    And I add "Sauce Labs Onesie" to the cart
+    And I open the shopping cart
+    And I proceed to checkout
+    And I enter the following information:
+      | field      | value |
+      | first name | John  |
+      | last name  | Doe   |
+      | zip code   | 12345 |
+    Then I should see the item total "$57.98"
+    And I should see the tax "$4.64"
+    And I should see the total "$62.62"
