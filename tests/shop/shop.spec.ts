@@ -76,4 +76,22 @@ test.describe("Local Shop E-commerce Application", () => {
     await expect(checkout.confirmation).toBeVisible();
     await expect(page).toHaveURL(/\/checkout\/complete$/);
   });
+
+  test("[SH-05] Checkout overview shows item total, tax and total", async () => {
+    await login.loginAs("standard_user");
+    await expect(inventory.title).toHaveText("Products");
+
+    await inventory.addToCart("Sauce Labs Fleece Jacket");
+    await inventory.addToCart("Sauce Labs Onesie");
+    await inventory.openCart();
+    await checkout.proceedToCheckout();
+    await checkout.fillFirstName("John");
+    await checkout.fillLastName("Doe");
+    await checkout.fillZipCode("12345");
+    await checkout.continueToOverview();
+
+    await expect(checkout.itemTotal).toHaveText("$57.98");
+    await expect(checkout.tax).toHaveText("$4.64");
+    await expect(checkout.total).toHaveText("$62.62");
+  });
 });
