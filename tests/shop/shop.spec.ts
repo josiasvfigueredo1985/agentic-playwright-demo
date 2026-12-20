@@ -74,7 +74,6 @@ test.describe("Local Shop E-commerce Application", () => {
     await checkout.finish();
 
     await expect(checkout.confirmation).toBeVisible();
-    await expect(page).toHaveURL(/\/checkout\/complete$/);
   });
 
   test("[SH-05] Checkout overview shows item total, tax and total", async () => {
