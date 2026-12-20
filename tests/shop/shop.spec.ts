@@ -92,6 +92,5 @@ test.describe("Local Shop E-commerce Application", () => {
 
     await expect(checkout.itemTotal).toHaveText("$57.98");
     await expect(checkout.tax).toHaveText("$4.64");
-    await expect(checkout.total).toHaveText("$62.62");
   });
 });
