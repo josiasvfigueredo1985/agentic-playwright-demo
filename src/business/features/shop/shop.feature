@@ -57,4 +57,4 @@ Feature: Local Shop E-commerce Application
       | zip code   | 12345 |
     Then I should see the item total "$57.98"
     And I should see the tax "$4.64"
-
+    And I should see the total "$62.62"
