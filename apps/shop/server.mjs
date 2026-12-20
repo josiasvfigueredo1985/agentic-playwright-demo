@@ -527,6 +527,7 @@ if (isMain) {
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? '0.0.0.0';
   createShopServer().listen(port, host, () => {
-    console.log(`Local shop listening on http://${host}:${port}`);
+    const displayHost = host === '0.0.0.0' ? 'localhost' : host;
+    console.log(`Local shop listening on http://${displayHost}:${port}`);
   });
 }
