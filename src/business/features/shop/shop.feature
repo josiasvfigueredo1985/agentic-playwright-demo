@@ -46,8 +46,8 @@ Feature: Local Shop E-commerce Application
   Scenario: [SH-05] Checkout overview shows item total, tax and total
     Given I am authenticated as "standard_user"
     And I am viewing the product catalog
-    When I add "Sauce Labs 404" to the cart
-    And I add "Sauce Labs not found" to the cart
+    When I add "Sauce Labs Fleece Jacket" to the cart
+    And I add "Sauce Labs Onesie" to the cart
     And I open the shopping cart
     And I proceed to checkout
     And I enter the following information:
