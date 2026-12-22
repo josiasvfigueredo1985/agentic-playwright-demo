@@ -5,6 +5,15 @@ export const GRAPHQL_PATH = /\/graphql(?:\/|$)/i;
 /** Maximum wait in milliseconds for monitored requests after a click. */
 export const RESPONSE_WAIT_TIMEOUT_MS = 1_000;
 
+/**
+ * Maximum wait in milliseconds, before a guarded action, for pending
+ * resources whose URL contains the project's baseURL. Bounded so a
+ * resource that never finishes (long polling, stuck same-origin call)
+ * cannot hang the action; on timeout the action proceeds and the
+ * locator's actionability wait decides.
+ */
+export const RESOURCE_WAIT_TIMEOUT_MS = 5_000;
+
 export type NetworkGuardOptions = {
   restApiEndpoints: readonly string[];
   monitorGraphql: boolean;

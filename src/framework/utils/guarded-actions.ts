@@ -1,5 +1,9 @@
-import type { Locator, Page } from "@playwright/test";
-import { RESPONSE_WAIT_TIMEOUT_MS } from "./network-config";
+import type { Locator } from "@playwright/test";
+import {
+  RESOURCE_WAIT_TIMEOUT_MS,
+  RESPONSE_WAIT_TIMEOUT_MS,
+} from "./network-config";
+import type { ResourceWaitGuard } from "./resource-wait-guard";
 import type { ResponseWaitGuard } from "./response-wait-guard";
 
 export type GuardedActions = {
@@ -23,57 +27,28 @@ export type GuardedActions = {
 };
 
 type GuardedActionsDeps = {
-  page: Page;
+  resourceWait: ResourceWaitGuard;
   responseWait: ResponseWaitGuard;
   failureSignal: Promise<void>;
   /** Throws with the given context when a guard recorded failures. */
   checkErrors: (context: string) => Promise<void>;
 };
 
-const DOM_QUIET_MS = 50;
-const DOM_WAIT_CAP_MS = 500;
-
 /**
- * Light pre-action wait: let DOM resources settle so a screen that only
- * looks ready is not acted on before its elements/handlers exist. Bounded
- * and quiet-based; this is not networkidle in disguise.
+ * Pre-action resource wait: before acting, wait for the pending resources
+ * whose URL contains the project's baseURL to finish loading, so a screen
+ * that only looks ready is not acted on before its resources arrive. This
+ * is a custom Node-side wait over context request events (see
+ * ResourceWaitGuard): no `page.evaluate` and no `waitForLoadState`, so
+ * nothing internal leaks into the Playwright log/trace — the log shows
+ * only the test's own actions. Bounded and silent on timeout; after the
+ * cap, the locator's own actionability wait (visible, stable, receives
+ * events, enabled/editable) decides whether this element can be acted on.
  */
-async function waitForDomQuiet(page: Page): Promise<void> {
-  if (page.isClosed()) return;
-  await page.waitForLoadState("domcontentloaded").catch(() => undefined);
-  await page
-    .evaluate(
-      ({ quietMs, capMs }) =>
-        new Promise<void>((resolve) => {
-          let quietTimer: ReturnType<typeof setTimeout> | undefined;
-          const capTimer = setTimeout(finish, capMs);
-          const observer = new MutationObserver(schedule);
-          function finish() {
-            observer.disconnect();
-            clearTimeout(capTimer);
-            if (quietTimer) clearTimeout(quietTimer);
-            resolve();
-          }
-          function schedule() {
-            if (quietTimer) clearTimeout(quietTimer);
-            quietTimer = setTimeout(finish, quietMs);
-          }
-          observer.observe(document, {
-            subtree: true,
-            childList: true,
-            attributes: true,
-            characterData: true,
-          });
-          schedule();
-        }),
-      { quietMs: DOM_QUIET_MS, capMs: DOM_WAIT_CAP_MS },
-    )
-    .catch(() => undefined); // Navigation in flight: the action's own actionability wait decides.
-}
 
 /**
  * Explicit, named guarded actions (actions wait, expectations assert):
- * error check, light DOM wait, the direct locator action (original stack
+ * error check, baseURL resource wait, the direct locator action (original stack
  * preserved), then wait for the monitored APIs the action triggered, then
  * fail fast on recorded backend/UI errors with the action as context.
  * One cycle for every action that can trigger network work, so click,
@@ -88,7 +63,13 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActions {
   ): Promise<void> {
     const description = String(locator);
     await deps.checkErrors(`before ${name} on ${description}`);
-    await waitForDomQuiet(deps.page);
+    await deps.resourceWait.waitForResources(
+      RESOURCE_WAIT_TIMEOUT_MS,
+      deps.failureSignal,
+    );
+    // An error recorded while resources loaded fails here, before the
+    // action, not after it.
+    await deps.checkErrors(`before ${name} on ${description}`);
     const marker = deps.responseWait.mark();
     await act();
     await deps.responseWait.waitSince(

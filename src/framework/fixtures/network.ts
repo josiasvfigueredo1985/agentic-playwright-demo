@@ -3,8 +3,10 @@ import { NETWORK_CONFIG, type NetworkGuardOptions } from "../utils/network-confi
 import { parseRestEndpoints } from "../utils/network-requests";
 import { ResponseErrorGuard, type ExpectedNetworkError } from "../utils/response-error-guard";
 import { ResponseWaitGuard } from "../utils/response-wait-guard";
+import { ResourceWaitGuard } from "../utils/resource-wait-guard";
 
 type NetworkGuards = {
+  resourceWait: ResourceWaitGuard;
   responseWait: ResponseWaitGuard;
   responseErrors: ResponseErrorGuard;
 };
@@ -36,13 +38,17 @@ export const test = base.extend<NetworkFixtures>({
   restApiEndpoints: [NETWORK_CONFIG.restApiEndpoints, { option: true }],
   monitorGraphql: [NETWORK_CONFIG.monitorGraphql, { option: true }],
   networkErrorAllowlist: [NETWORK_CONFIG.networkErrorAllowlist, { option: true }],
-  networkGuards: async ({ context, restApiEndpoints, monitorGraphql, networkErrorAllowlist }, use) => {
+  networkGuards: async ({ context, baseURL, restApiEndpoints, monitorGraphql, networkErrorAllowlist }, use) => {
     const endpoints = parseRestEndpoints(restApiEndpoints);
+    // The project's baseURL is the resource-wait parameter: any pending
+    // resource whose URL contains it is awaited before a guarded action.
+    const resourceWait = new ResourceWaitGuard(context, baseURL);
     const responseWait = new ResponseWaitGuard(context, endpoints, monitorGraphql);
     const responseErrors = new ResponseErrorGuard(context, endpoints, monitorGraphql, networkErrorAllowlist);
     try {
-      await use({ responseWait, responseErrors });
+      await use({ resourceWait, responseWait, responseErrors });
     } finally {
+      resourceWait.dispose();
       responseWait.dispose();
       await responseErrors.dispose();
       const failures = responseErrors.takeFailures();

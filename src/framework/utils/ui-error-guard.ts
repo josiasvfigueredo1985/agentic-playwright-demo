@@ -54,7 +54,13 @@ export class UiErrorGuard {
     });
     const config = { selectors: this.selectors, binding: BINDING, flush: FLUSH };
     await this.page.addInitScript(installObserver, config);
-    await this.page.evaluate(installObserver, config);
+    // The init script installs the observer on the next navigation, which
+    // is the normal flow (fixture starts on about:blank). Only evaluate
+    // into an already-loaded page, so the common path keeps internal
+    // Evaluate steps out of the log/trace.
+    if (this.page.url() !== "about:blank") {
+      await this.page.evaluate(installObserver, config);
+    }
   }
 
   async flush(): Promise<void> {
