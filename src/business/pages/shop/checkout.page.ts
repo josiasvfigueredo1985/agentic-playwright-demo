@@ -8,8 +8,14 @@ export class CheckoutPage {
   readonly continueButton: Locator;
   readonly finishButton: Locator;
   readonly confirmation: Locator;
+  readonly itemTotal: Locator;
+  readonly tax: Locator;
+  readonly total: Locator;
 
   constructor(page: Page) {
+    this.itemTotal = page.getByTestId("subtotal-label");
+    this.tax = page.getByTestId("tax-label");
+    this.total = page.getByTestId("total-label");
     this.checkoutButton = page.getByRole("link", { name: "Checkout" });
     this.firstName = page.getByPlaceholder("First Name");
     this.lastName = page.getByPlaceholder("Last Name");
