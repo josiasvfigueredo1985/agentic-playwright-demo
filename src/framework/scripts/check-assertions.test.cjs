@@ -496,7 +496,7 @@ test('weakening still fails after strengthening support', () => {
   assert.equal(swap.ok, false);
 });
 
-test('raw .click() addition fails; actions.click passes', () => {
+test('raw .click() addition fails; this.click and actions.click pass', () => {
   const raw = analyzeDiff(
     diff('src/business/pages/shop/login.page.ts', [], [
       '    await this.loginButton.click();',
@@ -507,8 +507,36 @@ test('raw .click() addition fails; actions.click passes', () => {
   assert.equal(raw.summary.rawClicksAdded, 1);
 
   for (const line of [
+    '    await this.click(this.loginButton);',
     '    await this.actions.click(this.loginButton);',
     '    await actions.click(page.getByRole("button", { name: "Login" }));',
+  ]) {
+    const guarded = analyzeDiff(
+      diff('src/business/pages/shop/login.page.ts', [], [line]),
+    );
+    assert.equal(guarded.ok, true, line);
+  }
+});
+
+test('raw sibling actions fail; base-component methods pass', () => {
+  for (const [line, type] of [
+    ['    await this.terms.check();', 'raw-action'],
+    ['    await this.terms.setChecked(true);', 'raw-action'],
+    ['    await this.username.fill(username);', 'raw-action'],
+    ['    await this.search.press("Enter");', 'raw-action'],
+  ]) {
+    const raw = analyzeDiff(diff('src/business/pages/shop/login.page.ts', [], [line]));
+    assert.equal(raw.ok, false, line);
+    assert.equal(raw.violations[0].type, type, line);
+    assert.equal(raw.summary.rawActionsAdded, 1, line);
+  }
+
+  for (const line of [
+    '    await this.check(this.terms);',
+    '    await this.setChecked(this.terms, true);',
+    '    await this.fill(this.username, username);',
+    '    await this.press(this.search, "Enter");',
+    '    await actions.fill(page.getByLabel("Username"), username);',
   ]) {
     const guarded = analyzeDiff(
       diff('src/business/pages/shop/login.page.ts', [], [line]),

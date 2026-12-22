@@ -1,7 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
+import { BaseComponent } from "../../../framework/components/base.component";
 import type { GuardedActions } from "../../../framework/utils/guarded-actions";
 
-export class InventoryPage {
+export class InventoryPage extends BaseComponent {
   readonly title: Locator;
   readonly sortSelect: Locator;
   readonly applyFiltersButton: Locator;
@@ -9,10 +10,8 @@ export class InventoryPage {
   readonly cartLink: Locator;
   readonly cartBadge: Locator;
 
-  constructor(
-    private readonly page: Page,
-    private readonly actions: GuardedActions,
-  ) {
+  constructor(page: Page, actions: GuardedActions) {
+    super(page, actions);
     this.title = page.getByTestId("page-title");
     this.sortSelect = page.getByTestId("product-sort-container");
     this.applyFiltersButton = page.getByTestId("apply-filters-button");
@@ -31,19 +30,19 @@ export class InventoryPage {
 
   async sortBy(option: string) {
     await this.sortSelect.selectOption({ label: option });
-    // The shop applies sorting on form submit; actions.click waits for
+    // The shop applies sorting on form submit; this.click waits for
     // monitored APIs to resolve before returning (actions wait,
     // expectations assert).
-    await this.actions.click(this.applyFiltersButton);
+    await this.click(this.applyFiltersButton);
   }
 
   async addToCart(name: string) {
-    await this.actions.click(
+    await this.click(
       this.item(name).getByRole("button", { name: `Add ${name} to cart` }),
     );
   }
 
   async openCart() {
-    await this.actions.click(this.cartLink);
+    await this.click(this.cartLink);
   }
 }

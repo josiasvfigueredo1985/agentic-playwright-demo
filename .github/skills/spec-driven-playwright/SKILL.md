@@ -98,7 +98,7 @@ Before writing test code:
 - Ensure action and single-element assertion locators uniquely identify the intended element. Refine ambiguous matches with meaningful names, scopes, or filters instead of using `first()`, `last()`, or `nth()` merely to bypass strictness. Positional locators are appropriate when position itself is part of the scenario, such as checking the first sorted item.
 - Preserve the identity of dynamically selected items when asserting the outcome. Prefer the full observed name or another verified, stable identifier; do not arbitrarily truncate a name or select the first partial match to make an assertion pass. If the application presents different names in different views, use an observed, sufficiently specific match and report unresolved ambiguity.
 - Use web-first assertions such as `await expect(product).toBeVisible()` and `toHaveText()`.
-- Click through the guarded `actions` fixture: page objects receive `actions` in their constructor and call `await this.actions.click(locator)`; specs pass the fixture's `actions` when constructing page objects. Never call raw `.click()` in page objects or specs: `actions.click` runs the light pre-click DOM wait, waits for the monitored APIs the click triggered, and fails fast on backend/UI errors with the click as context (actions wait, expectations assert). The checker blocks added raw `.click()` in `tests/**` and `src/business/pages/**`.
+- Act through the base component: every component and page object extends `BaseComponent` (`src/framework/components/base.component.ts`), receives `page` and the fixture's `actions` in its constructor (`super(page, actions)`), and calls the explicit guarded methods `await this.click(locator)`, `this.check(...)`, `this.setChecked(...)`, `this.fill(...)`, and `this.press(...)`. Everything is a component — locators belong to a component, a page is a composition of components. Never call raw `.click()`/`.check()`/`.setChecked()`/`.fill()`/`.press()` on a locator in page objects or specs, and never overwrite Playwright's click: the guarded methods run the error check, the light pre-action DOM wait, the direct action, the wait for the monitored APIs it triggered, and fail fast on backend/UI errors with the action as context (actions wait, expectations assert). The checker blocks added raw calls in `tests/**` and `src/business/pages/**`.
 
 For example, if the application exposes a product list and named buttons:
 
@@ -106,9 +106,9 @@ For example, if the application exposes a product list and named buttons:
 const product = page.getByRole('listitem').filter({
   has: page.getByRole('heading', { name: 'Product 2', exact: true }),
 });
-await actions.click(product.getByRole('button', { name: 'Add to cart' }));
+await this.click(product.getByRole('button', { name: 'Add to cart' }));
 
 const dialog = page.getByRole('dialog', { name: 'Settings' });
 const save = page.getByRole('button', { name: 'Save' });
-await actions.click(save.within(dialog));
+await this.click(save.within(dialog));
 ```

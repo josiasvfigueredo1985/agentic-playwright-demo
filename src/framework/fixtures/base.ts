@@ -21,11 +21,12 @@ const runtimes = new WeakMap<Page, GuardRuntime>();
 
 /**
  * Composes network and UI guards around the Playwright page fixture.
- * Clicks are explicit: page objects receive `actions` and call
- * `actions.click(locator)` (light DOM wait, direct click, wait for the
- * APIs the click triggered, fail fast with the click as context). There
- * is no Proxy intercepting `.click()` anymore, so stack traces point at
- * the action that actually failed.
+ * Actions are explicit: components and page objects extend
+ * `BaseComponent`, receive `actions`, and call `this.click(locator)`
+ * (error check, light DOM wait, direct click, wait for the APIs the
+ * click triggered, fail fast with the action as context). There is no
+ * Proxy intercepting `.click()`, so stack traces point at the action
+ * that actually failed.
  */
 export const test = mergeTests(networkTest, uiTest).extend<{
   actions: GuardedActions;
