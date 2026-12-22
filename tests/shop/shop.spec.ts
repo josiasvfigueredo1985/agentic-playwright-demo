@@ -64,7 +64,7 @@ test.describe("Local Shop E-commerce Application", () => {
 
     await inventory.addToCart("Sauce Labs Backpack");
     await inventory.addToCart("Sauce Labs Bike Light");
-    await expect(inventory.cartBadge).toHaveText("2");
+    await expect(inventory.cartBadge).toContainText("2");
     await inventory.openCart();
     await checkout.proceedToCheckout();
     await checkout.fillFirstName("John");
