@@ -14,7 +14,7 @@ test.describe("Automation Test Store shopping cart", () => {
     store = new StorePage(page, actions);
     results = new SearchResultsPage(page, actions);
     product = new ProductPage(page, actions);
-    cart = new CartPage(page);
+    cart = new CartPage(page, actions);
     await store.goto();
   });
 

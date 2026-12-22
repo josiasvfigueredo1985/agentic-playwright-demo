@@ -1,7 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
+import { BaseComponent } from "../../../framework/components/base.component";
 import type { GuardedActions } from "../../../framework/utils/guarded-actions";
 
-export class CheckoutPage {
+export class CheckoutPage extends BaseComponent {
   readonly checkoutButton: Locator;
   readonly firstName: Locator;
   readonly lastName: Locator;
@@ -13,7 +14,8 @@ export class CheckoutPage {
   readonly tax: Locator;
   readonly total: Locator;
 
-  constructor(page: Page, private readonly actions: GuardedActions) {
+  constructor(page: Page, actions: GuardedActions) {
+    super(page, actions);
     this.itemTotal = page.getByTestId("subtotal-label");
     this.tax = page.getByTestId("tax-label");
     this.total = page.getByTestId("total-label");
@@ -29,26 +31,26 @@ export class CheckoutPage {
   }
 
   async proceedToCheckout() {
-    await this.actions.click(this.checkoutButton);
+    await this.click(this.checkoutButton);
   }
 
   async fillFirstName(value: string) {
-    await this.firstName.fill(value);
+    await this.fill(this.firstName, value);
   }
 
   async fillLastName(value: string) {
-    await this.lastName.fill(value);
+    await this.fill(this.lastName, value);
   }
 
   async fillZipCode(value: string) {
-    await this.zipCode.fill(value);
+    await this.fill(this.zipCode, value);
   }
 
   async continueToOverview() {
-    await this.actions.click(this.continueButton);
+    await this.click(this.continueButton);
   }
 
   async finish() {
-    await this.actions.click(this.finishButton);
+    await this.click(this.finishButton);
   }
 }

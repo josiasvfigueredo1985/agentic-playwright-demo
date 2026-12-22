@@ -1,7 +1,11 @@
 import type { Page } from "@playwright/test";
+import { BaseComponent } from "../../../framework/components/base.component";
+import type { GuardedActions } from "../../../framework/utils/guarded-actions";
 
-export class CartPage {
-  constructor(private readonly page: Page) {}
+export class CartPage extends BaseComponent {
+  constructor(page: Page, actions: GuardedActions) {
+    super(page, actions);
+  }
 
   product(name: string) {
     return this.page.getByRole("row").filter({

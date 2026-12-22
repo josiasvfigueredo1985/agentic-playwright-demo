@@ -1,13 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
+import { BaseComponent } from "../../../framework/components/base.component";
 import type { GuardedActions } from "../../../framework/utils/guarded-actions";
 
-export class StorePage {
+export class StorePage extends BaseComponent {
   readonly selectedEuro: Locator;
 
-  constructor(
-    private readonly page: Page,
-    private readonly actions: GuardedActions,
-  ) {
+  constructor(page: Page, actions: GuardedActions) {
+    super(page, actions);
     this.selectedEuro = page.getByText("€ Euro", { exact: true }).filter({
       visible: true,
     });
@@ -26,17 +25,17 @@ export class StorePage {
 
   readonly selectCurrency = {
     euro: async () => {
-      await this.actions.click(
+      await this.click(
         this.page.getByRole("link", { name: "€ Euro", exact: true }),
       );
     },
   };
 
   async fillSearch(item: string) {
-    await this.page.getByRole("textbox", { name: "Search Keywords" }).fill(item);
+    await this.fill(this.page.getByRole("textbox", { name: "Search Keywords" }), item);
   }
 
   async submitSearch() {
-    await this.page.getByRole("textbox", { name: "Search Keywords" }).press("Enter");
+    await this.press(this.page.getByRole("textbox", { name: "Search Keywords" }), "Enter");
   }
 }

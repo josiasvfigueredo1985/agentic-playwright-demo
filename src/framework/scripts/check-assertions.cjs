@@ -23,9 +23,11 @@
  *     with a warning for the reviewer;
  *   - added `test.skip` / `test.fixme` / `test.fail` (and `it.` /
  *     `describe.` equivalents);
- *   - added raw `.click()` calls in scanned paths: clicks go through
- *     `actions.click(locator)` so the network/UI guards and the
- *     pre-click DOM wait always run (actions wait, expectations assert);
+ *   - added raw `.click()` / `.check()` / `.setChecked()` / `.fill()` /
+ *     `.press()` calls in scanned paths: actions go through the guarded
+ *     base-component methods (`this.click(locator)`, or `actions.click`
+ *     outside a component) so the network/UI guards and the pre-action
+ *     DOM wait always run (actions wait, expectations assert);
  *   - added `timeout: <ms>` options beyond a threshold (default 10s);
  *   - removed scenario IDs (`[XX-NN]`) from feature files or test titles;
  *   - scenario-ID drift in the checked tree: every `[XX-NN]` in
@@ -80,8 +82,12 @@ const EXPECT_CALL = /\bexpect(?:\.(?:soft|poll))?\s*\(/;
 const SKIP_CALL =
   /\b(?:test|it|describe)(?:\.\w+)*\.(?:skip|fixme|fail)\s*\(/;
 const TIMEOUT_OPTION = /\btimeout\s*:\s*(\d[\d_]*)/g;
-const RAW_CLICK = /\.click\s*\(/;
-const GUARDED_CLICK = /\bactions\.click\s*\(/g;
+const GUARDED_ACTIONS = ['click', 'check', 'setChecked', 'fill', 'press'];
+const RAW_ACTION = new RegExp(`\\.(${GUARDED_ACTIONS.join('|')})\\s*\\(`, 'g');
+const GUARDED_ACTION = new RegExp(
+  `\\b(?:this|actions)\\.(${GUARDED_ACTIONS.join('|')})\\s*\\(`,
+  'g',
+);
 // Matcher downgrades: weaker matcher -> stronger matchers it may replace.
 const MATCHER_DOWNGRADES = {
   toContainText: ['toHaveText'],
@@ -294,6 +300,7 @@ function analyzeDiff(diffText, options = {}) {
     assertionsStrengthened: 0,
     skipsAdded: 0,
     rawClicksAdded: 0,
+    rawActionsAdded: 0,
     scenarioIdsRemoved: [],
   };
 
@@ -436,13 +443,15 @@ function analyzeDiff(diffText, options = {}) {
             message: 'test.skip/test.fixme/test.fail added; a skipped test must be an explicit human decision',
           });
         }
-        if (RAW_CLICK.test(line.replace(GUARDED_CLICK, ''))) {
-          summary.rawClicksAdded += 1;
+        for (const match of line.replace(GUARDED_ACTION, '').matchAll(RAW_ACTION)) {
+          const action = match[1];
+          summary.rawActionsAdded += 1;
+          if (action === 'click') summary.rawClicksAdded += 1;
           violations.push({
-            type: 'raw-click',
+            type: action === 'click' ? 'raw-click' : 'raw-action',
             file: entry.file,
             line: line.trim(),
-            message: 'raw .click() added; use actions.click(locator) so the network/UI guards run around the click',
+            message: `raw .${action}() added; use this.${action}(locator) from the base component (or actions.${action}) so the network/UI guards run around the action`,
           });
         }
         for (const match of line.matchAll(TIMEOUT_OPTION)) {
@@ -599,7 +608,7 @@ function formatReport(result) {
       `${summary.assertionsModified} modified, ` +
       `${summary.assertionsStrengthened} strengthened, ` +
       `-${summary.assertionsRemoved} removed without replacement`,
-    `  skips added: ${summary.skipsAdded}; raw clicks added: ${summary.rawClicksAdded}` +
+    `  skips added: ${summary.skipsAdded}; raw actions added: ${summary.rawActionsAdded}` +
       (summary.scenarioIdsRemoved.length
         ? `; scenario IDs removed: ${summary.scenarioIdsRemoved
             .map((id) => `[${id}]`)
