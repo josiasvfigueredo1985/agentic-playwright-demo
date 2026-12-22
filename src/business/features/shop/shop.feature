@@ -58,3 +58,10 @@ Feature: Local Shop E-commerce Application
     Then I should see the item total "$57.98"
     And I should see the tax "$4.64"
     And I should see the total "$62.62"
+
+  @hands-on
+  Scenario: [SH-05] Checkout overview shows item total, tax and total
+    Given I am authenticated as "standard_user"
+    And I am viewing the product catalog
+    When I add "Sauce Labs 404" to the cart
+    And I add "Sauce Labs not found" to the cart
