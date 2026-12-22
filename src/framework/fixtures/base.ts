@@ -58,7 +58,9 @@ export const test = mergeTests(networkTest, uiTest).extend<{
       actions: createGuardedActions({
         resourceWait,
         responseWait,
-        failureSignal: responseErrors.failureSignal,
+        get failureSignal() {
+          return Promise.race([responseErrors.failureSignal, uiErrors.failureSignal]);
+        },
         checkErrors,
       }),
     });

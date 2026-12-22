@@ -4,25 +4,30 @@ import {
   RESPONSE_WAIT_TIMEOUT_MS,
 } from "./network-config";
 import type { ResourceWaitGuard } from "./resource-wait-guard";
-import type { ResponseWaitGuard } from "./response-wait-guard";
+import type { ExpectedRequest, ResponseWaitGuard } from "./response-wait-guard";
+
+/** Playwright options plus an opt-in wait for a newly triggered request. */
+export type GuardedActionOptions<Options> = NonNullable<Options> & {
+  waitForRequest?: ExpectedRequest;
+};
 
 export type GuardedActions = {
-  click: (locator: Locator, options?: Parameters<Locator["click"]>[0]) => Promise<void>;
-  check: (locator: Locator, options?: Parameters<Locator["check"]>[0]) => Promise<void>;
+  click: (locator: Locator, options?: GuardedActionOptions<Parameters<Locator["click"]>[0]>) => Promise<void>;
+  check: (locator: Locator, options?: GuardedActionOptions<Parameters<Locator["check"]>[0]>) => Promise<void>;
   setChecked: (
     locator: Locator,
     checked: boolean,
-    options?: Parameters<Locator["setChecked"]>[1],
+    options?: GuardedActionOptions<Parameters<Locator["setChecked"]>[1]>,
   ) => Promise<void>;
   fill: (
     locator: Locator,
     value: string,
-    options?: Parameters<Locator["fill"]>[1],
+    options?: GuardedActionOptions<Parameters<Locator["fill"]>[1]>,
   ) => Promise<void>;
   press: (
     locator: Locator,
     key: string,
-    options?: Parameters<Locator["press"]>[1],
+    options?: GuardedActionOptions<Parameters<Locator["press"]>[1]>,
   ) => Promise<void>;
 };
 
@@ -59,7 +64,9 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActions {
   async function runGuarded(
     name: string,
     locator: Locator,
-    act: () => Promise<void>,
+    act: (signal: AbortSignal) => Promise<void>,
+    callerSignal?: AbortSignal,
+    expectedRequest?: ExpectedRequest,
   ): Promise<void> {
     const description = String(locator);
     await deps.checkErrors(`before ${name} on ${description}`);
@@ -71,53 +78,92 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActions {
     // action, not after it.
     await deps.checkErrors(`before ${name} on ${description}`);
     const marker = deps.responseWait.mark();
-    await act();
-    await deps.responseWait.waitSince(
-      marker,
-      RESPONSE_WAIT_TIMEOUT_MS,
-      deps.failureSignal,
-    );
-    await deps.checkErrors(`after ${name} on ${description}`);
+    const controller = new AbortController();
+    const signal = callerSignal
+      ? AbortSignal.any([controller.signal, callerSignal])
+      : controller.signal;
+    const failureSignal = deps.failureSignal;
+    let finished = false;
+    void failureSignal.then(() => {
+      if (!finished) controller.abort(new Error(`[guard] failure during ${name} on ${description}`));
+    });
+    let action: Promise<void> | undefined;
+    let request: Promise<void> | undefined;
+    try {
+      if (expectedRequest) {
+        request = deps.responseWait.waitForRequest(
+          expectedRequest,
+          expectedRequest.timeout ?? RESPONSE_WAIT_TIMEOUT_MS,
+          signal,
+        );
+      }
+      action = Promise.resolve().then(() => act(signal));
+      await Promise.all([action, request]);
+      signal.throwIfAborted();
+      await deps.responseWait.waitSince(
+        marker,
+        RESPONSE_WAIT_TIMEOUT_MS,
+        failureSignal,
+      );
+      signal.throwIfAborted();
+      await deps.checkErrors(`after ${name} on ${description}`);
+    } catch (error) {
+      controller.abort(error);
+      await Promise.allSettled([action, request]);
+      await deps.checkErrors(`during ${name} on ${description}`);
+      throw error;
+    } finally {
+      finished = true;
+      controller.abort();
+    }
   }
 
   async function guardedClick(
     locator: Locator,
-    options?: Parameters<Locator["click"]>[0],
+    options?: GuardedActionOptions<Parameters<Locator["click"]>[0]>,
   ): Promise<void> {
-    await runGuarded("click", locator, () => locator.click(options));
+    const { waitForRequest, ...actionOptions } = options ?? {};
+    await runGuarded("click", locator, (signal) =>
+      locator.click({ ...actionOptions, signal }), actionOptions.signal, waitForRequest);
   }
 
   async function guardedCheck(
     locator: Locator,
-    options?: Parameters<Locator["check"]>[0],
+    options?: GuardedActionOptions<Parameters<Locator["check"]>[0]>,
   ): Promise<void> {
-    await runGuarded("check", locator, () => locator.check(options));
+    const { waitForRequest, ...actionOptions } = options ?? {};
+    await runGuarded("check", locator, (signal) =>
+      locator.check({ ...actionOptions, signal }), actionOptions.signal, waitForRequest);
   }
 
   async function guardedSetChecked(
     locator: Locator,
     checked: boolean,
-    options?: Parameters<Locator["setChecked"]>[1],
+    options?: GuardedActionOptions<Parameters<Locator["setChecked"]>[1]>,
   ): Promise<void> {
-    await runGuarded("setChecked", locator, () =>
-      locator.setChecked(checked, options),
-    );
+    const { waitForRequest, ...actionOptions } = options ?? {};
+    await runGuarded("setChecked", locator, (signal) =>
+      locator.setChecked(checked, { ...actionOptions, signal }), actionOptions.signal, waitForRequest);
   }
 
   async function guardedFill(
     locator: Locator,
     value: string,
-    options?: Parameters<Locator["fill"]>[1],
+    options?: GuardedActionOptions<Parameters<Locator["fill"]>[1]>,
   ): Promise<void> {
-    await runGuarded("fill", locator, () => locator.fill(value, options));
+    const { waitForRequest, ...actionOptions } = options ?? {};
+    await runGuarded("fill", locator, (signal) =>
+      locator.fill(value, { ...actionOptions, signal }), actionOptions.signal, waitForRequest);
   }
 
   async function guardedPress(
     locator: Locator,
     key: string,
-    options?: Parameters<Locator["press"]>[1],
+    options?: GuardedActionOptions<Parameters<Locator["press"]>[1]>,
   ): Promise<void> {
-    await runGuarded("press", locator, () => locator.press(key, options));
+    const { waitForRequest, ...actionOptions } = options ?? {};
+    await runGuarded("press", locator, (signal) =>
+      locator.press(key, { ...actionOptions, signal }), actionOptions.signal, waitForRequest);
   }
 
   return {
