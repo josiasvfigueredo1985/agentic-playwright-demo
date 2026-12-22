@@ -17,7 +17,10 @@
  *     `expect.soft` replacing a hard assertion, an exact string replaced
  *     by a regex / `expect.anything()` / `expect.any(...)` /
  *     `expect.stringContaining(...)`, or a matcher downgrade such as
- *     `toHaveText` -> `toContainText`;
+ *     `toHaveText` -> `toContainText`. The inverse strengthening
+ *     (`toContainText` -> `toHaveText` on the same subject, regex ->
+ *     exact string, `expect.soft` -> hard) is recognized and passes
+ *     with a warning for the reviewer;
  *   - added `test.skip` / `test.fixme` / `test.fail` (and `it.` /
  *     `describe.` equivalents);
  *   - added `timeout: <ms>` options beyond a threshold (default 10s);
@@ -83,6 +86,15 @@ const MATCHER_DOWNGRADES = {
   toMatchObject: ['toEqual', 'toStrictEqual'],
   toContain: ['toEqual', 'toStrictEqual'],
 };
+// Inverse of the table above: weaker matcher -> stronger matchers that may
+// replace it as a strengthening. Derived, so the two directions can never
+// drift apart.
+const MATCHER_STRENGTHENINGS = Object.fromEntries(
+  Object.entries(MATCHER_DOWNGRADES).map(([weaker, stronger]) => [
+    weaker,
+    [...stronger],
+  ]),
+);
 
 function isScannedPath(file) {
   return SCANNED_PREFIXES.some((prefix) => file.startsWith(prefix));
@@ -153,8 +165,25 @@ function matcherOf(content) {
   return match ? match[1] : null;
 }
 
+function subjectOf(content) {
+  // Everything up to the matcher (or `.not.` before it), normalized:
+  // `await expect(inventory.cartBadge)` for both `.toContainText(...)`
+  // and `.not.toHaveText(...)`. Strengthening recognition requires the
+  // same subject, so deleting one assertion and adding a stronger but
+  // unrelated one cannot mask the removal.
+  const match = content.match(/^(.*?)(?:\.not)?\.(?:to[A-Z]\w*)\s*\(/);
+  return match ? normalize(match[1]).replace(/\bexpect\.(?:soft|poll)\b/, 'expect') : null;
+}
+
+function argumentOf(content) {
+  const match = content.match(/\.(?:to[A-Z]\w*)\s*\((.*)$/);
+  return match ? normalize(match[1]).replace(/\bexpect\.(?:soft|poll)\b/, 'expect') : null;
+}
+
 function describeExpect(content) {
   return {
+    subject: subjectOf(content),
+    argument: argumentOf(content),
     content,
     normalized: normalize(content),
     matcher: matcherOf(content),
@@ -211,6 +240,39 @@ function softeningReason(removed, added) {
   return null;
 }
 
+/** Why `added` is a strengthening of `removed`, or null. Same subject only. */
+function strengtheningReason(removed, added) {
+  if (!removed.subject || added.subject !== removed.subject) return null;
+  // A strengthening must not smuggle in a softening on another axis.
+  if (added.negated && !removed.negated) return null;
+  if (added.soft && !removed.soft) return null;
+  if (added.anything && !removed.anything) return null;
+  if (added.regexArg && !removed.regexArg) return null;
+  if (
+    (MATCHER_STRENGTHENINGS[removed.matcher] || []).includes(added.matcher)
+  ) {
+    // Matchers that take an expected value keep it: toContainText("2") ->
+    // toHaveText("2") strengthens; changing the value too is a business
+    // change the reviewer signs via the label path, not this shortcut.
+    // toBeTruthy/toBeDefined/toBeFalsy take no value, so gaining one is
+    // the strengthening itself.
+    const valueless = ['toBeTruthy', 'toBeDefined', 'toBeFalsy'];
+    if (!valueless.includes(removed.matcher) && added.argument !== removed.argument) {
+      return null;
+    }
+    return `matcher strengthened ${removed.matcher} -> ${added.matcher}`;
+  }
+  if (added.matcher !== removed.matcher) return null;
+  if (removed.soft && !added.soft) return '`expect.soft` replaced by a hard assertion';
+  if (removed.anything && added.exactString && !added.anything) {
+    return '`expect.anything()`/`expect.any(...)`-style matcher replaced by an exact value';
+  }
+  if (removed.regexArg && added.exactString && !added.regexArg) {
+    return 'regex replaced by an exact string';
+  }
+  return null;
+}
+
 /**
  * Analyze a unified diff. Returns { ok, violations, warnings, summary }.
  * Violation/warning entries: { type, file, line, message }.
@@ -224,6 +286,7 @@ function analyzeDiff(diffText, options = {}) {
     assertionsAdded: 0,
     assertionsRemoved: 0,
     assertionsModified: 0,
+    assertionsStrengthened: 0,
     skipsAdded: 0,
     scenarioIdsRemoved: [],
   };
@@ -266,6 +329,23 @@ function analyzeDiff(diffText, options = {}) {
         file: removed.file,
         line: softened.content.trim(),
         message: `assertion softened (${softeningReason(removed, softened)}): was \`${removed.content.trim()}\``,
+      });
+      continue;
+    }
+    // Strengthening replacement in the same file (toContainText ->
+    // toHaveText on the same subject, regex -> exact, soft -> hard):
+    // allowed, but surfaced as a warning so the reviewer sees it.
+    const strengthened = takeAdded(
+      (added) =>
+        added.file === removed.file && strengtheningReason(removed, added),
+    );
+    if (strengthened) {
+      summary.assertionsStrengthened += 1;
+      warnings.push({
+        type: 'assertion-strengthened',
+        file: removed.file,
+        line: strengthened.content.trim(),
+        message: `assertion strengthened (${strengtheningReason(removed, strengthened)}): was \`${removed.content.trim()}\``,
       });
       continue;
     }
@@ -502,6 +582,7 @@ function formatReport(result) {
       : `Assertion check: FAIL (${violations.length} violation(s))`,
     `  assertions: +${summary.assertionsAdded} added, ` +
       `${summary.assertionsModified} modified, ` +
+      `${summary.assertionsStrengthened} strengthened, ` +
       `-${summary.assertionsRemoved} removed without replacement`,
     `  skips added: ${summary.skipsAdded}` +
       (summary.scenarioIdsRemoved.length

@@ -391,3 +391,107 @@ test('CLI: git base...head mode with scenario sync at head', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('matcher strengthening toContainText -> toHaveText passes (PR #39 case)', () => {
+  const result = analyzeDiff(
+    diff(
+      SPEC,
+      ['    await expect(inventory.cartBadge).toContainText("2");'],
+      ['    await expect(inventory.cartBadge).toHaveText("2");'],
+    ),
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.summary.assertionsStrengthened, 1);
+  assert.equal(result.summary.assertionsRemoved, 0);
+  assert.equal(result.warnings[0].type, 'assertion-strengthened');
+});
+
+test('other strengthenings pass: truthy -> exact, regex -> exact, soft -> hard', () => {
+  for (const [removed, added] of [
+    ['    expect(total).toBeTruthy();', '    expect(total).toBe(62.62);'],
+    ['    expect(user).toBeDefined();', '    expect(user).toEqual({ id: 1 });'],
+    [
+      '    await expect(inventory.title).toHaveText(/Products/);',
+      '    await expect(inventory.title).toHaveText("Products");',
+    ],
+    [
+      '    await expect(inventory.title).toHaveText(expect.anything());',
+      '    await expect(inventory.title).toHaveText("Products");',
+    ],
+    [
+      '    await expect.soft(inventory.title).toHaveText("Products");',
+      '    await expect(inventory.title).toHaveText("Products");',
+    ],
+  ]) {
+    const result = analyzeDiff(diff(SPEC, [removed], [added]));
+    assert.equal(result.ok, true, `${removed} -> ${added}`);
+    assert.equal(result.summary.assertionsStrengthened, 1, added);
+  }
+});
+
+test('strengthening does not mask an unrelated removal', () => {
+  // Different subject: the stronger assertion is about something else.
+  const unrelated = analyzeDiff(
+    diff(
+      SPEC,
+      ['    await expect(inventory.cartBadge).toContainText("2");'],
+      ['    await expect(inventory.title).toHaveText("2");'],
+    ),
+  );
+  assert.equal(unrelated.ok, false);
+  assert.equal(unrelated.violations[0].type, 'assertion-removed');
+
+  // Same subject but the expected value changed too: not a pure
+  // strengthening, so it stays on the explicit-override path.
+  const valueChanged = analyzeDiff(
+    diff(
+      SPEC,
+      ['    await expect(inventory.cartBadge).toContainText("2");'],
+      ['    await expect(inventory.cartBadge).toHaveText("22");'],
+    ),
+  );
+  assert.equal(valueChanged.ok, false);
+
+  // Strengthening the matcher while softening another axis still fails.
+  const smuggled = analyzeDiff(
+    diff(
+      SPEC,
+      ['    await expect(inventory.cartBadge).toContainText("2");'],
+      ['    await expect.soft(inventory.cartBadge).toHaveText("2");'],
+    ),
+  );
+  assert.equal(smuggled.ok, false);
+});
+
+test('weakening still fails after strengthening support', () => {
+  for (const [removed, added] of [
+    [
+      '    await expect(inventory.cartBadge).toHaveText("2");',
+      '    await expect(inventory.cartBadge).toContainText("2");',
+    ],
+    ['    expect(total).toBe(62.62);', '    expect(total).toBeTruthy();'],
+    [
+      '    await expect(inventory.title).toHaveText("Products");',
+      '    await expect(inventory.title).toHaveText(/Products/);',
+    ],
+  ]) {
+    const result = analyzeDiff(diff(SPEC, [removed], [added]));
+    assert.equal(result.ok, false, `${removed} -> ${added}`);
+    assert.equal(result.violations[0].type, 'assertion-softened');
+  }
+  // Pure removal with no replacement still fails.
+  const removedOnly = analyzeDiff(
+    diff(SPEC, ['    await expect(inventory.cartBadge).toContainText("2");'], []),
+  );
+  assert.equal(removedOnly.ok, false);
+  assert.equal(removedOnly.violations[0].type, 'assertion-removed');
+  // Unrelated matcher swap is not a strengthening.
+  const swap = analyzeDiff(
+    diff(
+      SPEC,
+      ['    await expect(inventory.cartBadge).toContainText("2");'],
+      ['    await expect(inventory.cartBadge).toBeVisible();'],
+    ),
+  );
+  assert.equal(swap.ok, false);
+});
