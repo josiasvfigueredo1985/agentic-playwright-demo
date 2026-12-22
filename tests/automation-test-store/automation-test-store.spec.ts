@@ -10,10 +10,10 @@ test.describe("Automation Test Store shopping cart", () => {
   let product: ProductPage;
   let cart: CartPage;
 
-  test.beforeEach(async ({ page }) => {
-    store = new StorePage(page);
-    results = new SearchResultsPage(page);
-    product = new ProductPage(page);
+  test.beforeEach(async ({ page, actions }) => {
+    store = new StorePage(page, actions);
+    results = new SearchResultsPage(page, actions);
+    product = new ProductPage(page, actions);
     cart = new CartPage(page);
     await store.goto();
   });

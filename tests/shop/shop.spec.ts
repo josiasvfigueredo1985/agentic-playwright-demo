@@ -12,15 +12,15 @@ test.describe("Local Shop E-commerce Application", () => {
   let inventory: InventoryPage;
   let checkout: CheckoutPage;
 
-  test.beforeEach(async ({ page, request }) => {
+  test.beforeEach(async ({ page, request, actions }) => {
     // Deterministic seed state per test; no order dependence. The shop is
     // shared across tests in a run, so reset sessions/carts up front.
     const reset = await request.post("/__reset");
     expect(reset.ok()).toBeTruthy();
 
-    login = new LoginPage(page);
-    inventory = new InventoryPage(page);
-    checkout = new CheckoutPage(page);
+    login = new LoginPage(page, actions);
+    inventory = new InventoryPage(page, actions);
+    checkout = new CheckoutPage(page, actions);
     await login.goto();
   });
 

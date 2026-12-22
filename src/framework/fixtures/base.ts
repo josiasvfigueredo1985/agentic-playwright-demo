@@ -1,66 +1,73 @@
-import { expect, mergeTests } from "@playwright/test";
+import { expect, mergeTests, type Page } from "@playwright/test";
 import { test as networkTest } from "./network";
 import { test as uiTest } from "./ui";
-import { RESPONSE_WAIT_TIMEOUT_MS, type NetworkGuardOptions } from "../utils/network-config";
+import type { NetworkGuardOptions } from "../utils/network-config";
 import type { UiGuardOptions } from "../utils/ui-errors-config";
+import { createGuardedActions, type GuardedActions } from "../utils/guarded-actions";
 
 export { expect };
+export type { GuardedActions };
 export type GuardOptions = NetworkGuardOptions & UiGuardOptions;
 
-const locatorFactories = new Set([
-  "locator", "getByAltText", "getByLabel", "getByPlaceholder", "getByRole",
-  "getByTestId", "getByText", "getByTitle", "filter", "first", "last", "nth",
-  "and", "or", "frameLocator", "contentFrame", "owner", "within",
-]);
+type GuardRuntime = {
+  checkErrors: (context: string) => Promise<void>;
+  actions: GuardedActions;
+};
 
-/** Composes network and UI guards around the Playwright page fixture. */
-export const test = mergeTests(networkTest, uiTest).extend({
+// The page fixture owns the guard lifecycle (UI observer start, teardown
+// check) for every test that touches the page; the actions fixture shares
+// that runtime instead of starting a second set of guards.
+const runtimes = new WeakMap<Page, GuardRuntime>();
+
+/**
+ * Composes network and UI guards around the Playwright page fixture.
+ * Clicks are explicit: page objects receive `actions` and call
+ * `actions.click(locator)` (light DOM wait, direct click, wait for the
+ * APIs the click triggered, fail fast with the click as context). There
+ * is no Proxy intercepting `.click()` anymore, so stack traces point at
+ * the action that actually failed.
+ */
+export const test = mergeTests(networkTest, uiTest).extend<{
+  actions: GuardedActions;
+}>({
   page: async ({ page, networkGuards, createUiErrorGuard }, use) => {
     const { responseWait, responseErrors } = networkGuards;
     const uiErrors = createUiErrorGuard(page);
     let uiStarted = false;
 
-    const checkErrors = async () => {
+    const checkErrors = async (context: string) => {
       await responseErrors.flush();
       if (uiStarted) await uiErrors.flush();
       const failures = [...responseErrors.takeFailures(), ...uiErrors.takeFailures()];
-      if (failures.length) throw new Error(failures.join("\n\n"));
+      if (failures.length) {
+        throw new Error(`[guard] ${context}\n\n${failures.join("\n\n")}`, {
+          cause: failures,
+        });
+      }
     };
 
-    const wrapResult = (result: unknown) => {
-      if (typeof result !== "object" || result === null) {
-        throw new TypeError("Expected a Playwright page, locator, frame locator, or mouse");
-      }
-      return wrapTarget(result);
-    };
-    const wrapTarget = <T extends object>(object: T): T =>
-      new Proxy(object, {
-        get(target, property) {
-          const value = Reflect.get(target, property, target);
-          if (target === page && property === "mouse") return wrapResult(value);
-          if (typeof value !== "function" || typeof property !== "string") return value;
-          if (locatorFactories.has(property)) {
-            return (...args: unknown[]) => wrapResult(Reflect.apply(value, target, args));
-          }
-          if (property === "click") {
-            return async (...args: unknown[]) => {
-              await checkErrors();
-              const result = await Reflect.apply(value, target, args);
-              await responseWait.wait(RESPONSE_WAIT_TIMEOUT_MS, responseErrors.failureSignal);
-              await checkErrors();
-              return result;
-            };
-          }
-          return value.bind(target);
-        },
-      });
+    runtimes.set(page, {
+      checkErrors,
+      actions: createGuardedActions({
+        page,
+        responseWait,
+        failureSignal: responseErrors.failureSignal,
+        checkErrors,
+      }),
+    });
 
     try {
       await uiErrors.start();
       uiStarted = true;
-      await use(wrapTarget(page));
+      await use(page);
     } finally {
-      await checkErrors();
+      runtimes.delete(page);
+      await checkErrors("at test teardown");
     }
+  },
+  actions: async ({ page }, use) => {
+    const runtime = runtimes.get(page);
+    if (!runtime) throw new Error("Guard runtime is not initialized for this page");
+    await use(runtime.actions);
   },
 });
