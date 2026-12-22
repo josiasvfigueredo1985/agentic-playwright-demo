@@ -23,7 +23,7 @@ const runtimes = new WeakMap<Page, GuardRuntime>();
  * Composes network and UI guards around the Playwright page fixture.
  * Actions are explicit: components and page objects extend
  * `BaseComponent`, receive `actions`, and call `this.click(locator)`
- * (error check, light DOM wait, direct click, wait for the APIs the
+ * (error check, baseURL resource wait, direct click, wait for the APIs the
  * click triggered, fail fast with the action as context). There is no
  * Proxy intercepting `.click()`, so stack traces point at the action
  * that actually failed.
@@ -32,13 +32,19 @@ export const test = mergeTests(networkTest, uiTest).extend<{
   actions: GuardedActions;
 }>({
   page: async ({ page, networkGuards, createUiErrorGuard }, use) => {
-    const { responseWait, responseErrors } = networkGuards;
+    const { resourceWait, responseWait, responseErrors } = networkGuards;
     const uiErrors = createUiErrorGuard(page);
     let uiStarted = false;
 
-    const checkErrors = async (context: string) => {
+    const checkErrors = async (context: string, flushUi = false) => {
       await responseErrors.flush();
-      if (uiStarted) await uiErrors.flush();
+      // No per-action UI flush: it cost a frame.evaluate before and after
+      // every guarded action, leaking internal Evaluate steps into the
+      // log/trace. The observer reports through the binding as errors
+      // appear, so recorded failures are already here; a just-appeared
+      // error missed by the pre-action check is caught post-action or at
+      // teardown, where the flush still runs as the final scan.
+      if (flushUi && uiStarted) await uiErrors.flush();
       const failures = [...responseErrors.takeFailures(), ...uiErrors.takeFailures()];
       if (failures.length) {
         throw new Error(`[guard] ${context}\n\n${failures.join("\n\n")}`, {
@@ -50,7 +56,7 @@ export const test = mergeTests(networkTest, uiTest).extend<{
     runtimes.set(page, {
       checkErrors,
       actions: createGuardedActions({
-        page,
+        resourceWait,
         responseWait,
         failureSignal: responseErrors.failureSignal,
         checkErrors,
@@ -63,7 +69,7 @@ export const test = mergeTests(networkTest, uiTest).extend<{
       await use(page);
     } finally {
       runtimes.delete(page);
-      await checkErrors("at test teardown");
+      await checkErrors("at test teardown", true);
     }
   },
   actions: async ({ page }, use) => {

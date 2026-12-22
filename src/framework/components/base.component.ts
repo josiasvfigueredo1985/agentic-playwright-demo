@@ -19,7 +19,7 @@ export abstract class BaseComponent {
     protected readonly actions: GuardedActions,
   ) {}
 
-  /** Guarded click: error check, light DOM wait, direct click, wait for
+  /** Guarded click: error check, baseURL resource wait, direct click, wait for
    * the APIs the click triggered, error check with context. */
   protected click(
     locator: Locator,
