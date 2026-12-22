@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import type { GuardedActions } from "../../../framework/utils/guarded-actions";
 
 export class LoginPage {
   readonly username: Locator;
@@ -6,7 +7,10 @@ export class LoginPage {
   readonly loginButton: Locator;
   readonly error: Locator;
 
-  constructor(private readonly page: Page) {
+  constructor(
+    private readonly page: Page,
+    private readonly actions: GuardedActions,
+  ) {
     this.username = page.getByPlaceholder("Username");
     this.password = page.getByPlaceholder("Password");
     this.loginButton = page.getByRole("button", { name: "Login" });
@@ -26,7 +30,7 @@ export class LoginPage {
   }
 
   async clickLogin() {
-    await this.loginButton.click();
+    await this.actions.click(this.loginButton);
   }
 
   /** Precondition helper for scenarios that only need an authenticated user. */

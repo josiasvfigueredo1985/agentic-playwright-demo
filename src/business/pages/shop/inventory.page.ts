@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import type { GuardedActions } from "../../../framework/utils/guarded-actions";
 
 export class InventoryPage {
   readonly title: Locator;
@@ -8,7 +9,10 @@ export class InventoryPage {
   readonly cartLink: Locator;
   readonly cartBadge: Locator;
 
-  constructor(private readonly page: Page) {
+  constructor(
+    private readonly page: Page,
+    private readonly actions: GuardedActions,
+  ) {
     this.title = page.getByTestId("page-title");
     this.sortSelect = page.getByTestId("product-sort-container");
     this.applyFiltersButton = page.getByTestId("apply-filters-button");
@@ -27,19 +31,19 @@ export class InventoryPage {
 
   async sortBy(option: string) {
     await this.sortSelect.selectOption({ label: option });
-    // The shop applies sorting on form submit; the click goes through the
-    // shared fixture, which waits for monitored APIs to resolve before
-    // returning (actions wait, expectations assert).
-    await this.applyFiltersButton.click();
+    // The shop applies sorting on form submit; actions.click waits for
+    // monitored APIs to resolve before returning (actions wait,
+    // expectations assert).
+    await this.actions.click(this.applyFiltersButton);
   }
 
   async addToCart(name: string) {
-    await this.item(name)
-      .getByRole("button", { name: `Add ${name} to cart` })
-      .click();
+    await this.actions.click(
+      this.item(name).getByRole("button", { name: `Add ${name} to cart` }),
+    );
   }
 
   async openCart() {
-    await this.cartLink.click();
+    await this.actions.click(this.cartLink);
   }
 }

@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import type { GuardedActions } from "../../../framework/utils/guarded-actions";
 
 export class CheckoutPage {
   readonly checkoutButton: Locator;
@@ -12,7 +13,7 @@ export class CheckoutPage {
   readonly tax: Locator;
   readonly total: Locator;
 
-  constructor(page: Page) {
+  constructor(page: Page, private readonly actions: GuardedActions) {
     this.itemTotal = page.getByTestId("subtotal-label");
     this.tax = page.getByTestId("tax-label");
     this.total = page.getByTestId("total-label");
@@ -28,7 +29,7 @@ export class CheckoutPage {
   }
 
   async proceedToCheckout() {
-    await this.checkoutButton.click();
+    await this.actions.click(this.checkoutButton);
   }
 
   async fillFirstName(value: string) {
@@ -44,10 +45,10 @@ export class CheckoutPage {
   }
 
   async continueToOverview() {
-    await this.continueButton.click();
+    await this.actions.click(this.continueButton);
   }
 
   async finish() {
-    await this.finishButton.click();
+    await this.actions.click(this.finishButton);
   }
 }

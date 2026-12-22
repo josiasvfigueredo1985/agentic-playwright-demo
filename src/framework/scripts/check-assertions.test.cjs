@@ -495,3 +495,24 @@ test('weakening still fails after strengthening support', () => {
   );
   assert.equal(swap.ok, false);
 });
+
+test('raw .click() addition fails; actions.click passes', () => {
+  const raw = analyzeDiff(
+    diff('src/business/pages/shop/login.page.ts', [], [
+      '    await this.loginButton.click();',
+    ]),
+  );
+  assert.equal(raw.ok, false);
+  assert.equal(raw.violations[0].type, 'raw-click');
+  assert.equal(raw.summary.rawClicksAdded, 1);
+
+  for (const line of [
+    '    await this.actions.click(this.loginButton);',
+    '    await actions.click(page.getByRole("button", { name: "Login" }));',
+  ]) {
+    const guarded = analyzeDiff(
+      diff('src/business/pages/shop/login.page.ts', [], [line]),
+    );
+    assert.equal(guarded.ok, true, line);
+  }
+});

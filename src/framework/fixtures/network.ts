@@ -20,13 +20,13 @@ type NetworkFixtures = NetworkGuardOptions & {
    * @example
    * // REST: submitting a duplicate order returns HTTP 409.
    * ignoreNetworkErrors({ restPath: "/api/orders", status: 409 });
-   * await page.getByRole("button", { name: "Place order" }).click();
+   * await actions.click(page.getByRole("button", { name: "Place order" }));
    *
    * @example
    * // GraphQL: with monitoring enabled, invalid order data causes CreateOrder
    * // to return HTTP 200 with a non-empty `errors` array.
    * ignoreNetworkErrors({ graphqlOperation: "CreateOrder" });
-   * await page.getByRole("button", { name: "Place order" }).click();
+   * await actions.click(page.getByRole("button", { name: "Place order" }));
    */
   ignoreNetworkErrors: (expected: ExpectedNetworkError) => void;
 };

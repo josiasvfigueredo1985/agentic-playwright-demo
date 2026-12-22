@@ -23,6 +23,9 @@
  *     with a warning for the reviewer;
  *   - added `test.skip` / `test.fixme` / `test.fail` (and `it.` /
  *     `describe.` equivalents);
+ *   - added raw `.click()` calls in scanned paths: clicks go through
+ *     `actions.click(locator)` so the network/UI guards and the
+ *     pre-click DOM wait always run (actions wait, expectations assert);
  *   - added `timeout: <ms>` options beyond a threshold (default 10s);
  *   - removed scenario IDs (`[XX-NN]`) from feature files or test titles;
  *   - scenario-ID drift in the checked tree: every `[XX-NN]` in
@@ -77,6 +80,8 @@ const EXPECT_CALL = /\bexpect(?:\.(?:soft|poll))?\s*\(/;
 const SKIP_CALL =
   /\b(?:test|it|describe)(?:\.\w+)*\.(?:skip|fixme|fail)\s*\(/;
 const TIMEOUT_OPTION = /\btimeout\s*:\s*(\d[\d_]*)/g;
+const RAW_CLICK = /\.click\s*\(/;
+const GUARDED_CLICK = /\bactions\.click\s*\(/g;
 // Matcher downgrades: weaker matcher -> stronger matchers it may replace.
 const MATCHER_DOWNGRADES = {
   toContainText: ['toHaveText'],
@@ -288,6 +293,7 @@ function analyzeDiff(diffText, options = {}) {
     assertionsModified: 0,
     assertionsStrengthened: 0,
     skipsAdded: 0,
+    rawClicksAdded: 0,
     scenarioIdsRemoved: [],
   };
 
@@ -428,6 +434,15 @@ function analyzeDiff(diffText, options = {}) {
             file: entry.file,
             line: line.trim(),
             message: 'test.skip/test.fixme/test.fail added; a skipped test must be an explicit human decision',
+          });
+        }
+        if (RAW_CLICK.test(line.replace(GUARDED_CLICK, ''))) {
+          summary.rawClicksAdded += 1;
+          violations.push({
+            type: 'raw-click',
+            file: entry.file,
+            line: line.trim(),
+            message: 'raw .click() added; use actions.click(locator) so the network/UI guards run around the click',
           });
         }
         for (const match of line.matchAll(TIMEOUT_OPTION)) {
@@ -584,7 +599,7 @@ function formatReport(result) {
       `${summary.assertionsModified} modified, ` +
       `${summary.assertionsStrengthened} strengthened, ` +
       `-${summary.assertionsRemoved} removed without replacement`,
-    `  skips added: ${summary.skipsAdded}` +
+    `  skips added: ${summary.skipsAdded}; raw clicks added: ${summary.rawClicksAdded}` +
       (summary.scenarioIdsRemoved.length
         ? `; scenario IDs removed: ${summary.scenarioIdsRemoved
             .map((id) => `[${id}]`)

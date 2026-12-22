@@ -1,9 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
+import type { GuardedActions } from "../../../framework/utils/guarded-actions";
 
 export class StorePage {
   readonly selectedEuro: Locator;
 
-  constructor(private readonly page: Page) {
+  constructor(
+    private readonly page: Page,
+    private readonly actions: GuardedActions,
+  ) {
     this.selectedEuro = page.getByText("€ Euro", { exact: true }).filter({
       visible: true,
     });
@@ -22,7 +26,9 @@ export class StorePage {
 
   readonly selectCurrency = {
     euro: async () => {
-      await this.page.getByRole("link", { name: "€ Euro", exact: true }).click();
+      await this.actions.click(
+        this.page.getByRole("link", { name: "€ Euro", exact: true }),
+      );
     },
   };
 
