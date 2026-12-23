@@ -50,17 +50,59 @@ All five methods share one guarded cycle, so they cannot diverge:
    call — cannot hang the action; after the cap, the locator's own
    actionability wait decides. Server-sent events are excluded because
    they stay open for the life of the page by design; WebSocket
-   handshakes do not surface as request events at all.
+   handshakes do not surface as request events at all. The grace window
+   is measured from the last matching resource activity, not restarted
+   for every action on an already-idle screen.
 3. **Error check again.** An error recorded while resources loaded
    fails here, before the action, not after it.
 4. **Direct action.** The locator method is called directly, so a
    Playwright error keeps its original stack trace and points at the
-   page object line that acted.
+   page object line that acted. Backend and UI failure signals cancel
+   an in-flight action through Playwright's supported `AbortSignal`;
+   a caller's cancellation signal is preserved. If the action fails,
+   recorded guard errors are checked before propagating the locator
+   error, so a missing element does not hide the backend/UI cause.
+   Cancellation is awaited before returning; there is no abandoned
+   locator action running behind a rejected wrapper.
 5. **Wait for the triggered APIs.** Only monitored requests started by
    this action are awaited (with a small grace window for requests
    fired a tick later), then the error guards are checked again. A
    failure reports with the action and locator as context and the
    original error as `cause`.
+
+### Explicit waits for debounced requests
+
+The automatic API wait uses a small grace window. It cannot predict a
+request that has not started yet, such as a debounced autocomplete call.
+Do not increase the delay for every action to accommodate one flow.
+Instead, a page/component method can opt into an expected-request
+completion contract:
+
+```typescript
+await this.fill(this.searchInput, query, {
+  waitForRequest: {
+    predicate: (request) =>
+      new URL(request.url()).pathname === "/api/search" &&
+      request.method() === "GET",
+    timeout: 1_000,
+  },
+});
+```
+
+The listener is armed before acting and waits for the first matching
+**new** request to finish, including its response body. It does not
+mistake a pre-existing request finishing later for the action's request.
+The predicate can match an unmonitored endpoint; it does not change the
+network error allowlist or monitoring configuration. Match the specific
+endpoint, method, and relevant request data for the flow.
+
+An expected request that fails, never starts, or does not complete within
+the timeout fails explicitly. The default timeout is
+`RESPONSE_WAIT_TIMEOUT_MS`; the explicit timeout covers the action and
+request completion together. A failed action, guard failure, or caller
+cancellation cleans up the listener and cancels pending work. The option
+is available on all five guarded methods and is not passed to Playwright.
+Existing methods keep their signatures and need no test or skill changes.
 
 `fill` and `press` run the same cycle on purpose: autocomplete fires
 API calls while typing, and Enter submits forms. Consistency is worth

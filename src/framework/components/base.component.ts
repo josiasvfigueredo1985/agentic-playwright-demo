@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import type { GuardedActions } from "../utils/guarded-actions";
+import type { GuardedActionOptions, GuardedActions } from "../utils/guarded-actions";
 
 /**
  * Base for every component and page object.
@@ -23,14 +23,14 @@ export abstract class BaseComponent {
    * the APIs the click triggered, error check with context. */
   protected click(
     locator: Locator,
-    options?: Parameters<Locator["click"]>[0],
+    options?: GuardedActionOptions<Parameters<Locator["click"]>[0]>,
   ): Promise<void> {
     return this.actions.click(locator, options);
   }
 
   protected check(
     locator: Locator,
-    options?: Parameters<Locator["check"]>[0],
+    options?: GuardedActionOptions<Parameters<Locator["check"]>[0]>,
   ): Promise<void> {
     return this.actions.check(locator, options);
   }
@@ -38,7 +38,7 @@ export abstract class BaseComponent {
   protected setChecked(
     locator: Locator,
     checked: boolean,
-    options?: Parameters<Locator["setChecked"]>[1],
+    options?: GuardedActionOptions<Parameters<Locator["setChecked"]>[1]>,
   ): Promise<void> {
     return this.actions.setChecked(locator, checked, options);
   }
@@ -46,7 +46,7 @@ export abstract class BaseComponent {
   protected fill(
     locator: Locator,
     value: string,
-    options?: Parameters<Locator["fill"]>[1],
+    options?: GuardedActionOptions<Parameters<Locator["fill"]>[1]>,
   ): Promise<void> {
     return this.actions.fill(locator, value, options);
   }
@@ -54,7 +54,7 @@ export abstract class BaseComponent {
   protected press(
     locator: Locator,
     key: string,
-    options?: Parameters<Locator["press"]>[1],
+    options?: GuardedActionOptions<Parameters<Locator["press"]>[1]>,
   ): Promise<void> {
     return this.actions.press(locator, key, options);
   }

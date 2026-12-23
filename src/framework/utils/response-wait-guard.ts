@@ -1,6 +1,12 @@
 import { setImmediate } from "node:timers";
 import type { BrowserContext, Request } from "@playwright/test";
-import { isMonitoredRequest } from "./network-requests";
+import { isMonitoredRequest, safeRequestUrl } from "./network-requests";
+
+/** Explicit completion contract for a request triggered by an action. */
+export type ExpectedRequest = {
+  predicate: (request: Request) => boolean;
+  timeout?: number;
+};
 
 export class ResponseWaitGuard {
   private readonly pending = new Map<Request, { done: Promise<void>; finish: () => void; seq: number }>();
@@ -31,6 +37,60 @@ export class ResponseWaitGuard {
   /** Marker for waitSince: only requests started after it are awaited. */
   mark(): number {
     return this.seq;
+  }
+
+  /** Arm before the action; await the first matching new request's completion. */
+  waitForRequest(
+    expected: ExpectedRequest,
+    timeoutMs: number,
+    signal: AbortSignal,
+  ): Promise<void> {
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+      throw new Error("[network] Expected request timeout must be a positive finite number");
+    }
+    return new Promise<void>((resolve, reject) => {
+      let matched: Request | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const cleanup = () => {
+        if (timer) clearTimeout(timer);
+        this.context.off("request", onRequest);
+        this.context.off("requestfinished", onFinished);
+        this.context.off("requestfailed", onFailed);
+        this.context.off("close", onClose);
+        signal.removeEventListener("abort", onAbort);
+      };
+      const fail = (error: unknown) => { cleanup(); reject(error); };
+      const onRequest = (request: Request) => {
+        try {
+          if (!matched && expected.predicate(request)) matched = request;
+        } catch (error) {
+          fail(error);
+        }
+      };
+      const onFinished = (request: Request) => {
+        if (request !== matched) return;
+        cleanup();
+        resolve();
+      };
+      const onFailed = (request: Request) => {
+        if (request !== matched) return;
+        fail(new Error(`[network] Expected request failed: ${safeRequestUrl(request)} (${request.failure()?.errorText ?? "unknown error"})`));
+      };
+      const onClose = () => fail(new Error("[network] Browser context closed while waiting for the expected request"));
+      const onAbort = () => fail(signal.reason);
+      if (signal.aborted) {
+        fail(signal.reason);
+        return;
+      }
+      this.context.on("request", onRequest);
+      this.context.on("requestfinished", onFinished);
+      this.context.on("requestfailed", onFailed);
+      this.context.on("close", onClose);
+      signal.addEventListener("abort", onAbort, { once: true });
+      timer = setTimeout(() => {
+        fail(new Error(`[network] Expected request did not complete within ${timeoutMs}ms`));
+      }, timeoutMs);
+    });
   }
 
   async wait(timeoutMs: number, failureSignal: Promise<void>): Promise<void> {

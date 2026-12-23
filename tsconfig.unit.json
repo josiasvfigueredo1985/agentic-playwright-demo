@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "Bundler",
+    "noEmit": false,
+    "outDir": ".unit-build",
+    "rootDir": "."
+  },
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/framework/unit-tests/guarded-actions.test.ts"
+  ]
+}

@@ -40,17 +40,30 @@ function installObserver(config: { selectors: readonly string[]; binding: string
 
 export class UiErrorGuard {
   private readonly failures = new Set<string>();
+  private notifyFailure!: () => void;
+  private signal!: Promise<void>;
 
   constructor(
     private readonly page: Page,
     private readonly selectors: readonly string[],
     private readonly allowedMessages: readonly string[],
-  ) {}
+  ) {
+    this.resetSignal();
+  }
+
+  private resetSignal(): void {
+    this.signal = new Promise<void>((resolve) => { this.notifyFailure = resolve; });
+  }
+
+  get failureSignal(): Promise<void> { return this.signal; }
 
   async start(): Promise<void> {
     await this.page.exposeBinding(BINDING, (_source, text: unknown) => {
       if (typeof text !== "string") throw new TypeError("Invalid UI error message");
-      if (!this.allowedMessages.includes(text)) this.failures.add(text);
+      if (!this.allowedMessages.includes(text)) {
+        this.failures.add(text);
+        this.notifyFailure();
+      }
     });
     const config = { selectors: this.selectors, binding: BINDING, flush: FLUSH };
     await this.page.addInitScript(installObserver, config);
@@ -79,6 +92,7 @@ export class UiErrorGuard {
     if (!this.failures.size) return [];
     const messages = [...this.failures];
     this.failures.clear();
+    this.resetSignal();
     return [`[ui] Unexpected visible error message(s):\n${messages.join("\n")}`];
   }
 }

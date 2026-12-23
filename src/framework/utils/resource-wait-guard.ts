@@ -31,6 +31,7 @@ const NEVER_FINISHING_RESOURCE_TYPES = new Set(["eventsource", "websocket"]);
 export class ResourceWaitGuard {
   private readonly pending = new Map<Request, { done: Promise<void>; finish: () => void }>();
   private readonly baseUrl: string | undefined;
+  private lastActivityAt = 0;
 
   constructor(
     private readonly context: BrowserContext,
@@ -53,17 +54,22 @@ export class ResourceWaitGuard {
     let finish!: () => void;
     const done = new Promise<void>((resolve) => { finish = resolve; });
     this.pending.set(request, { done, finish });
+    this.lastActivityAt = Date.now();
   };
 
   private readonly onComplete = (request: Request) => {
+    if (!this.pending.has(request)) return;
     this.pending.get(request)?.finish();
     this.pending.delete(request);
+    this.lastActivityAt = Date.now();
   };
 
   /**
    * Wait until no baseURL resource is pending, including ones dispatched
-   * a tick later within the grace window (a script that loads another
-   * script, a stylesheet that pulls a font). Bounded by timeoutMs and
+   * a tick later within the grace window after the last resource activity
+   * (a script that loads another script, a stylesheet that pulls a font).
+   * An already-idle screen does not pay a fresh grace window per action.
+   * Bounded by timeoutMs and
    * silent on timeout, like the post-action API wait: a resource that
    * never finishes (long polling, a stuck analytics call on the same
    * origin) must not hang the action — after the cap, the locator's
@@ -77,17 +83,17 @@ export class ResourceWaitGuard {
   ): Promise<void> {
     if (!this.baseUrl) return;
     await new Promise<void>((resolve) => setImmediate(resolve));
-    const started = Date.now();
-    const deadline = started + timeoutMs;
+    const deadline = Date.now() + timeoutMs;
     for (;;) {
+      const now = Date.now();
+      const remaining = deadline - now;
+      if (remaining <= 0) return;
       const pending = [...this.pending.values()];
       if (pending.length === 0) {
-        if (Date.now() - started >= graceMs) return;
-        await new Promise<void>((resolve) => setTimeout(resolve, 10));
+        if (now - this.lastActivityAt >= graceMs) return;
+        await new Promise<void>((resolve) => setTimeout(resolve, Math.min(10, remaining)));
         continue;
       }
-      const remaining = deadline - Date.now();
-      if (remaining <= 0) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const outcome = await Promise.race([
         Promise.all(pending.map(({ done }) => done)).then(() => "complete" as const),
