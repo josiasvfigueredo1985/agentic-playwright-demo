@@ -3,15 +3,15 @@
   "version": "1.0.0",
   "description": "Spec-driven agentic Playwright testing: QA owns Gherkin intent, an agent explores the app and implements tests with page/component objects.",
   "scripts": {
-    "test": "playwright test --project=shop",
-    "test:shop": "playwright test --project=shop",
-    "test:external": "playwright test --project=automation-test-store",
+    "test": "playwright test --project=automation-test-store-local",
+    "test:local": "playwright test --project=automation-test-store-local",
+    "test:live": "playwright test --project=automation-test-store-live",
     "test:launcher": "node --test src/framework/scripts/agentic-pw.test.cjs",
     "agentic-pw": "node src/framework/scripts/agentic-pw.cjs",
     "check:assertions": "node src/framework/scripts/check-assertions.cjs",
     "test:assertions": "node --test src/framework/scripts/check-assertions.test.cjs",
-    "shop": "node apps/shop/server.mjs",
-    "shop:test": "node --test apps/shop/server.test.mjs",
+    "store:local": "node apps/automation-test-store-local/server.mjs",
+    "test:local-app": "node --test apps/automation-test-store-local/server.test.mjs",
     "test:guards": "tsc -p tsconfig.unit.json && node --test .unit-build/src/framework/unit-tests/guarded-actions.test.js"
   },
   "keywords": [

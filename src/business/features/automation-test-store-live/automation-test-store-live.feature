@@ -1,4 +1,4 @@
-Feature: Automation Test Store shopping cart
+Feature: Automation Test Store (live app) shopping cart
 
     Scenario: [ATS-01] Search for a bronzer and add it to the cart
         Given I open the Automation Test Store home page

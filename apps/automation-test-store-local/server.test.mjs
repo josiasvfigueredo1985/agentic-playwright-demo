@@ -1,5 +1,5 @@
 // Smoke tests for the local shop fixture. Run from the repo root:
-//   npm run shop:test
+//   npm run test:local-app
 // Uses only Node built-ins (node:test + fetch) — no new dependencies.
 
 import { test, before, after } from 'node:test';

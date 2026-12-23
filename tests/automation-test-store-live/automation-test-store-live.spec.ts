@@ -1,10 +1,10 @@
 import { test, expect } from "@fixtures/base";
-import { CartPage } from "../../src/business/pages/automation-test-store/cart.page";
-import { ProductPage } from "../../src/business/pages/automation-test-store/product.page";
-import { SearchResultsPage } from "../../src/business/pages/automation-test-store/search-results.page";
-import { StorePage } from "../../src/business/pages/automation-test-store/store.page";
+import { CartPage } from "../../src/business/pages/automation-test-store-live/cart.page";
+import { ProductPage } from "../../src/business/pages/automation-test-store-live/product.page";
+import { SearchResultsPage } from "../../src/business/pages/automation-test-store-live/search-results.page";
+import { StorePage } from "../../src/business/pages/automation-test-store-live/store.page";
 
-test.describe("Automation Test Store shopping cart", () => {
+test.describe("Automation Test Store (live app) shopping cart", () => {
   let store: StorePage;
   let results: SearchResultsPage;
   let product: ProductPage;

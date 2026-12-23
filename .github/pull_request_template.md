@@ -10,7 +10,7 @@
 
 ## Verification
 
-<!-- Commands run and their results (for example: npm test, npm run shop:test,
+<!-- Commands run and their results (for example: npm test, npm run test:local-app,
      typecheck, launcher tests). Note anything not run and why. -->
 
 - [ ] Local verification passed (commands/results above)

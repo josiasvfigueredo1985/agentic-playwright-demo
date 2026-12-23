@@ -38,7 +38,7 @@ All five methods share one guarded cycle, so they cannot diverge:
    pending resources whose URL contains the project's `baseURL` to
    finish loading — any resource type: document, script, stylesheet,
    image, font, xhr/fetch. The baseURL comes from the Playwright project
-   (`http://localhost:3000` for the shop,
+   (`http://localhost:3000` for the local fixture,
    `https://automationteststore.com` for the live target); no extra
    configuration. Third-party resources (analytics, CDNs, fonts hosted
    elsewhere) are not awaited: they do not decide whether this screen

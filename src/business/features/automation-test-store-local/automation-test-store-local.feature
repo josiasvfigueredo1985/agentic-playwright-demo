@@ -1,4 +1,4 @@
-Feature: Local Shop E-commerce Application
+Feature: Automation Test Store (local app)
   As a user
   I want to authenticate, browse products, and complete checkout
   So that I can purchase items from the local shop

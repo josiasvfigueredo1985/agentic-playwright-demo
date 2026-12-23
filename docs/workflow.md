@@ -41,7 +41,7 @@ and the decision belongs to the QA.
 4. **Run the launcher.**
 
    ```bash
-   npm run agentic-pw -- --sut shop
+   npm run agentic-pw -- --sut automation-test-store-local
    ```
 
    Omit `--sut` to synchronize every SUT. The launcher creates an
@@ -157,11 +157,11 @@ A QA wants to lock in the checkout totals of the local shop.
 1. Manual test: add the Fleece Jacket ($49.99) and the Onesie ($7.99), go to
    checkout, and read the overview: item total $57.98, tax $4.64, total
    $62.62.
-2. Scenario added to `src/business/features/shop/shop.feature` as
+2. Scenario added to `src/business/features/automation-test-store-local/automation-test-store-local.feature` as
    `[SH-05] Checkout overview shows item total, tax and total`, with the
    three values as expected outcomes.
-3. `npm run agentic-pw -- --sut shop` on a clean tree. The launcher creates
-   `agent/shop-<date>-<shortid>`, the agent explores the shop, reuses the
+3. `npm run agentic-pw -- --sut automation-test-store-local` on a clean tree. The launcher creates
+   `agent/automation-test-store-local-<date>-<shortid>`, the agent explores the shop, reuses the
    existing page objects, adds the test with the three assertions visible in
    the spec, and runs the suite.
 4. The launcher re-runs the tests independently, commits the allowed files
@@ -180,8 +180,8 @@ scenario to correct.
 
 ## Glossary
 
-- **SUT** — system under test; here, one application target (`shop`,
-  `automation-test-store`), each with its feature directory, page objects,
+- **SUT** — system under test; here, one application target (`automation-test-store-local`,
+  `automation-test-store-live`), each with its feature directory, page objects,
   test directory, and Playwright project.
 - **Skill** — versioned instructions in `.github/skills/` that the agent
   reads from the repository when it works. Standards, not a one-off prompt.

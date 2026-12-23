@@ -7,7 +7,7 @@
 // scenarios can be ported against a target we control (issue #6), and so
 // Phase 2 can seed breakages into it.
 //
-// Run:  node apps/shop/server.mjs        (or `npm run shop` from repo root)
+// Run:  node apps/automation-test-store-local/server.mjs (or `npm run store:local`)
 // Env:  PORT (default 3000), HOST (default 0.0.0.0)
 
 import { createServer } from 'node:http';

@@ -30,14 +30,17 @@ documentação detalhada).
 
 ## Alvos de teste
 
-- **Shop local** (`apps/shop/`, padrão): uma lojinha determinística
+- **Automation Test Store (local app)** (`apps/automation-test-store-local/`, padrão): uma lojinha determinística
   dentro deste repositório, 5 cenários (SH-01…SH-05). `npm test` roda
   só esse projeto; o Playwright sobe a shop automaticamente via
   `webServer`, sem site ao vivo e sem Docker.
-- **Automation Test Store** (opt-in, site ao vivo): prova a abordagem
+- **Automation Test Store (live app)** (opt-in, site ao vivo): prova a abordagem
   numa aplicação que não controlamos. Roda à noite e sob demanda, não
   como gate de PR, pra instabilidade de terceiro não virar flake
   deste repositório.
+
+A fixture local atualmente tem produtos e fluxos diferentes do site ao
+vivo; os nomes não implicam paridade de cenários ou comportamento.
 
 ## Quickstart
 
@@ -50,27 +53,27 @@ npm install
 npx playwright install chromium
 
 npm test                # gate padrão: shop local, sobe sozinha
-npm run test:external   # opt-in: Automation Test Store ao vivo
+npm run test:live       # opt-in: Automation Test Store ao vivo
 ```
 
 Pra rodar a shop você mesmo em vez de deixar o Playwright subir — uma
 shop já rodando é reutilizada:
 
 ```bash
-npm run shop                  # standalone, http://localhost:3000
+npm run store:local           # standalone, http://localhost:3000
 # ou: docker compose up -d --wait   (depois: docker compose down)
 ```
 
 Se a porta 3000 estiver ocupada:
-`SHOP_URL=http://localhost:3001 npm test` (o Playwright sobe a shop
-nessa porta; com Compose, mantenha o `SHOP_PORT` em sincronia). Pra
+`AUTOMATION_TEST_STORE_LOCAL_URL=http://localhost:3001 npm test` (o Playwright sobe a shop
+nessa porta; com Compose, mantenha o `AUTOMATION_TEST_STORE_LOCAL_PORT` em sincronia). Pra
 ver o relatório HTML:
 `npx playwright show-report .playwright-results/report`.
 
 Comandos de contribuidor:
 
 ```bash
-npm run shop:test        # testes unitários da shop
+npm run test:local-app   # testes unitários da fixture local
 npm run test:launcher    # testes unitários do launcher
 npm run test:assertions  # testes unitários do checker
 npm run check:assertions # checker desta branch contra a main, como num PR
@@ -88,7 +91,7 @@ npm run check:assertions # checker desta branch contra a main, como num PR
 4. Rode o launcher:
 
    ```bash
-   npm run agentic-pw -- --sut shop   # omita --sut pra todos os SUTs
+   npm run agentic-pw -- --sut automation-test-store-local   # omita --sut pra todos os SUTs
    ```
 
    O agente explora a aplicação, cria ou atualiza page objects e a
@@ -143,7 +146,7 @@ desligado (`src/framework/utils/network-config.ts`). Detalhes:
 
 ## CI
 
-- **Workflow Playwright** (push, PR, manual): projeto shop em dois
+- **Workflow Automation Test Store (local app)** (push, PR, manual): projeto local em dois
   shards, mais testes unitários do launcher e da shop. Um retry no
   CI, pra falha flaky gerar trace; localmente retries são 0 — fail
   fast. Execuções na `main` publicam o relatório no GitHub Pages; PR
@@ -151,10 +154,14 @@ desligado (`src/framework/utils/network-config.ts`). Detalhes:
 - **Workflow Guardrails** (PR): testes unitários do checker, depois o
   checker de assertions contra a branch base, rodando de novo quando
   a label é aplicada ou removida.
-- **Workflow External tests** (noturno 06:00 UTC, manual): o projeto
+- **Workflow Automation Test Store (live app)** (noturno 06:00 UTC, manual): o projeto
   Automation Test Store ao vivo.
 
 Nenhum workflow chama o Copilot nem precisa de token do Copilot.
+
+Os workflows renomeados alteram os nomes dos checks e publicam em novos
+paths no Pages: `automation-test-store-local/` e `automation-test-store-live/`.
+Atualize a proteção de branch e os favoritos; os paths antigos não redirecionam.
 
 ## Estrutura do projeto
 
@@ -165,12 +172,12 @@ src/framework/components/      BaseComponent (ações guardadas)
 src/framework/fixtures/        Fixtures compartilhadas do Playwright
 src/framework/utils/           Guards de rede, recursos e UI
 src/framework/scripts/         Launcher e checker (+ testes unitários)
-apps/shop/                     Shop local (alvo padrão)
-tests/shop/                    Testes da shop (projeto padrão)
-tests/automation-test-store/   Testes do site ao vivo (opt-in)
+apps/automation-test-store-local/   Fixture local (alvo padrão)
+tests/automation-test-store-local/  Testes locais (projeto padrão)
+tests/automation-test-store-live/   Testes do site ao vivo (opt-in)
 docs/                          Docs de workflow, checker e rede
 .github/skills/                Skills do agente
-.github/workflows/             Playwright, Guardrails, External
+.github/workflows/             Local, live, Playwright reutilizável, Guardrails
 docker-compose.yml             Shop standalone via Docker
 ```
 
