@@ -4,6 +4,8 @@ const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const {
+  AGENTS,
+  DEFAULT_AGENT,
   agentBranchName,
   isAllowedAgentPath,
   main,
@@ -77,6 +79,18 @@ test("starts Copilot for a feature even when no test directory exists", () => {
     assert.equal(result, 0);
     assert.equal(calls.length, 2);
     assert.match(calls[0].command, /^copilot(?:\.exe)?$/);
+    assert.deepEqual(calls[0].args.slice(0, -1), [
+      "--trust-folder",
+      "--allow-all-tools",
+      "--allow-all-urls",
+      "--no-ask-user",
+      "--secret-env-vars=COPILOT_GITHUB_TOKEN,GH_TOKEN,GITHUB_TOKEN",
+      "--prompt",
+    ]);
+    assert.match(
+      calls[0].args.at(-1),
+      /^Use the \/spec-driven-playwright skill to synchronize all SUTs/,
+    );
     assert.ok(calls[0].args.includes("--prompt"));
     assert.ok(calls[0].args.includes("--trust-folder"));
     assert.ok(calls[0].args.includes("--allow-all-tools"));
@@ -280,6 +294,7 @@ test("creates an agent branch from main and commits allowed changes with a struc
     assert.match(commit[4], /Scenario IDs: SH-01/);
     assert.match(commit[4], /- tests\/shop\/shop\.spec\.ts/);
     assert.match(commit[4], /Verification: npm test -- --project=shop \(passed\)/);
+    assert.match(commit[4], /Agent: copilot/);
     assert.match(logs.join("\n"), /gh pr create --base main --head agent\/shop-20261214-abc123/);
   });
 });
@@ -368,11 +383,17 @@ test("reuses an existing agent branch and --pr pushes and creates the PR", () =>
 });
 
 test("parses launcher arguments, branch names, porcelain status, and allowed paths", () => {
-  assert.deepEqual(parseArgs([]), { sut: undefined, allowDirty: false, pr: false });
+  assert.deepEqual(parseArgs([]), { agent: "copilot", sut: undefined, allowDirty: false, pr: false });
   assert.deepEqual(
     parseArgs(["--allow-dirty", "--sut", "shop", "--pr"]),
-    { sut: "shop", allowDirty: true, pr: true },
+    { agent: "copilot", sut: "shop", allowDirty: true, pr: true },
   );
+  assert.equal(parseArgs(["--agent", "copilot"]).agent, "copilot");
+  assert.equal(DEFAULT_AGENT, "copilot");
+  assert.deepEqual(Object.keys(AGENTS), ["copilot"]);
+  assert.throws(() => parseArgs(["--agent"]), /Usage:/);
+  assert.throws(() => parseArgs(["--agent", "unknown"]), /Usage:/);
+  assert.throws(() => parseArgs(["--agent", "copilot", "--agent", "copilot"]), /Usage:/);
   assert.throws(() => parseArgs(["--unknown"]), /Usage:/);
   assert.throws(() => parseArgs(["--sut", "shop", "--sut", "other"]), /Usage:/);
   assert.equal(
