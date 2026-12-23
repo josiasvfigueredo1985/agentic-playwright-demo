@@ -66,6 +66,43 @@ const AGENTS = {
   },
 };
 const DEFAULT_AGENT = 'copilot';
+const CONFIG_FILE = 'agentic.config.json';
+// Project input, configured once: agentic.config.json at the repo root
+// selects the agent so the everyday command stays the same for everyone.
+// Precedence: --agent flag > config file > DEFAULT_AGENT. The flag is the
+// one-off override; the file is the standing choice. A missing file means
+// the default. An invalid file is a usage error before any side effect:
+// no branch is created and no agent is invoked on a typo.
+function loadConfig(configPath) {
+  let raw;
+  try {
+    raw = readFileSync(configPath, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return {};
+    throw new Error(`Cannot read ${CONFIG_FILE}: ${error.message}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`Invalid ${CONFIG_FILE}: ${error.message}. Fix the JSON or delete the file to use the default agent (${DEFAULT_AGENT}).`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Invalid ${CONFIG_FILE}: expected a JSON object like { "agent": "${DEFAULT_AGENT}" }.`);
+  }
+  for (const key of Object.keys(parsed)) {
+    if (key !== 'agent') {
+      throw new Error(`Invalid ${CONFIG_FILE}: unknown field "${key}". Supported fields: "agent".`);
+    }
+  }
+  if (parsed.agent !== undefined && !Object.hasOwn(AGENTS, parsed.agent)) {
+    throw new Error(
+      `Invalid ${CONFIG_FILE}: unknown agent ${JSON.stringify(parsed.agent)}. `
+      + `Supported agents: ${Object.keys(AGENTS).join(', ')}.`,
+    );
+  }
+  return parsed;
+}
 function findFeatures(directory, isRoot = true) {
   let entries;
   try {
@@ -81,8 +118,8 @@ function findFeatures(directory, isRoot = true) {
   });
 }
 
-function parseArgs(args) {
-  const parsed = { agent: DEFAULT_AGENT, sut: undefined, allowDirty: false, pr: false };
+function parseArgs(args, config = {}) {
+  const parsed = { agent: config.agent ?? DEFAULT_AGENT, sut: undefined, allowDirty: false, pr: false };
   let agentSeen = false;
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
@@ -181,9 +218,10 @@ function buildCommitMessage({ agent = DEFAULT_AGENT, sut, scenarioIds, files, te
 }
 
 function main(run = spawnSync, featureDirectory = featuresRoot, args = [], deps = {}) {
-  const { agent, sut, allowDirty, pr } = parseArgs(args);
-  const adapter = AGENTS[agent];
   const cwd = deps.cwd || root;
+  const config = loadConfig(deps.configPath || path.join(cwd, CONFIG_FILE));
+  const { agent, sut, allowDirty, pr } = parseArgs(args, config);
+  const adapter = AGENTS[agent];
   const git = deps.git || defaultGit;
   const log = deps.log || console.log;
 
@@ -340,11 +378,13 @@ if (require.main === module) {
 
 module.exports = {
   AGENTS,
+  CONFIG_FILE,
   DEFAULT_AGENT,
   agentBranchName,
   buildCommitMessage,
   findFeatures,
   isAllowedAgentPath,
+  loadConfig,
   main,
   parseArgs,
   parsePorcelain,
