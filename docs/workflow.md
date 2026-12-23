@@ -14,8 +14,8 @@ human reviews and merges. Nothing reaches `main` without a pull request.
 | --- | --- |
 | **QA** | Decides what to test and what to validate. Writes and owns the Gherkin scenarios and their expected behavior. Reviews the PR and merges. Signs exceptions with the label (see below). |
 | **Launcher** (`npm run agentic-pw`) | Coordinates the run. Refuses a dirty working tree or a detached HEAD, creates an isolated `agent/*` branch (never runs the agent on `main`), invokes the agent, independently re-runs the tests, and commits only allowed paths. Opening the PR is opt-in (`--pr`); otherwise it prints the command for the QA. |
-| **Agent** (GitHub Copilot CLI or Claude Code CLI) | Explores the real application to resolve implementation details (locators, selectable items, observable outcomes), implements or updates the Playwright tests and page/component objects, and runs them. It does not author test intent and does not change scenarios. Select Claude Code with `--agent claude`; Copilot remains the default. |
-| **Skills** (`.github/skills/`) | The versioned instructions the agent reads from the repository: `spec-driven-playwright` defines the synchronization and maintenance rules and the code standards (atomic page-object methods, assertions visible in the spec, semantic locators, no `.locator()` CSS/XPath); `playwright-cli` provides the browser exploration commands. Claude Code is prompted to read these canonical instructions directly. |
+| **Agent** (GitHub Copilot CLI by default, Claude Code with `--agent claude`) | Explores the real application to resolve implementation details (locators, selectable items, observable outcomes), implements or updates the Playwright tests and page/component objects, and runs them. It does not author test intent and does not change scenarios. Setup: [Copilot](./setup-copilot.md) · [Claude](./setup-claude.md). |
+| **Skills** (`.github/skills/`) | The versioned instructions the agent reads from the repository: `spec-driven-playwright` defines the synchronization and maintenance rules and the code standards (atomic page-object methods, assertions visible in the spec, semantic locators, no `.locator()` CSS/XPath); `playwright-cli` provides the browser exploration commands. Standards live in the repo, not in a prompt pasted at run time. |
 | **Checker** (Guardrails workflow) | A deterministic script (`src/framework/scripts/check-assertions.cjs`) that runs in CI on every PR and fails it when assertions are removed or weakened, skips are added, timeouts are inflated, or scenario↔test sync breaks. It is code, not a skill: it runs the same way whether or not the agent cooperates. See [assertion-checker.md](./assertion-checker.md). |
 | **Label** (`assertion-change-approved`) | The QA's signed exception. Applying it turns a checker violation into a visible warning so an intentional assertion change can merge. It never overrides a broken checker or a failing test. |
 
@@ -42,20 +42,12 @@ and the decision belongs to the QA.
 
    ```bash
    npm run agentic-pw -- --sut automation-test-store-local
-   # Or use Claude Code:
-   npm run agentic-pw -- --agent claude --sut automation-test-store-local
    ```
 
    Omit `--sut` to synchronize every SUT. The launcher creates an
    `agent/<sut>-<date>-<shortid>` branch, starts the agent under the skill,
    and the agent explores the app, creates or updates page objects and the
    spec, and runs the tests.
-
-   Claude Code runs in print mode with `dontAsk`; the launcher allows only
-   file read/edit tools, `npm test`, and `playwright-cli` commands. Commands
-   outside that allowlist are denied rather than prompting. This is not a
-   sandbox: branch isolation does not restrict what an allowed command can
-   access, so run the launcher only on trusted code.
 5. **Independent verification.** After the agent reports success, the
    launcher re-runs the tests itself. Only if they pass does it commit, and
    only files under `tests/`, `src/business/pages/`, `src/business/features/`,
