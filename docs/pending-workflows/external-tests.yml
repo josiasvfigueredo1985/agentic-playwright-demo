@@ -1,0 +1,28 @@
+name: External tests (live sites)
+
+# Automation Test Store is a live third-party site: useful proof the
+# approach works on an app we don't control, but too flaky to gate PRs
+# on. It runs nightly and on demand instead of in the default gate.
+# The pipeline itself lives in playwright-tests.yml (reusable);
+# this caller only declares triggers and suite inputs.
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # daily 06:00 UTC
+  workflow_dispatch:
+
+jobs:
+  external-tests:
+    name: External tests
+    # Ceiling for the reusable workflow: test/merge jobs downgrade
+    # to contents: read; only publish-pages uses contents: write
+    # to push the gh-pages branch.
+    permissions:
+      contents: write
+    uses: ./.github/workflows/playwright-tests.yml
+    with:
+      suite-name: External
+      test-command: npm run test:external
+      artifact-prefix: external
+      pages-path: external
+      publish-pages: true
