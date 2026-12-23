@@ -12,8 +12,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  external-tests:
-    name: Automation Test Store (live site)
+  live-tests:
+    name: Automation Test Store (live app)
     # Ceiling for the reusable workflow: test/merge jobs downgrade
     # to contents: read; only publish-pages uses contents: write
     # to push the gh-pages branch.
@@ -21,8 +21,8 @@ jobs:
       contents: write
     uses: ./.github/workflows/playwright-tests.yml
     with:
-      suite-name: External
-      test-command: npm run test:external
-      artifact-prefix: external
-      pages-path: external
+      suite-name: Automation Test Store (live app)
+      test-command: npm run test:live
+      artifact-prefix: automation-test-store-live
+      pages-path: automation-test-store-live
       publish-pages: true

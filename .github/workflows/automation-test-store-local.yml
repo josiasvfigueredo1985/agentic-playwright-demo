@@ -3,7 +3,7 @@ name: Automation Test Store (local app)
 # Default gate: deterministic local shop suite on every push/PR.
 # The pipeline itself lives in playwright-tests.yml (reusable);
 # this caller only declares triggers and suite inputs.
-# Live-site suite lives in external-tests.yml (nightly/manual).
+# Live-site suite lives in automation-test-store-live.yml (nightly/manual).
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  shop-tests:
+  local-tests:
     name: Automation Test Store (local app)
     # Ceiling for the reusable workflow: test/merge jobs downgrade
     # to contents: read; only publish-pages uses contents: write
@@ -20,13 +20,13 @@ jobs:
       contents: write
     uses: ./.github/workflows/playwright-tests.yml
     with:
-      suite-name: Shop
-      test-command: npm run test:shop
-      artifact-prefix: shop
-      pages-path: shop
+      suite-name: Automation Test Store (local app)
+      test-command: npm run test:local
+      artifact-prefix: automation-test-store-local
+      pages-path: automation-test-store-local
       publish-pages: true
       # Launcher and shop fixture unit tests ride along in each
       # shard, as they did before the reusable extraction.
       extra-test-command: |
         node --test src/framework/scripts/agentic-pw.test.cjs
-        npm run shop:test
+        npm run test:local-app

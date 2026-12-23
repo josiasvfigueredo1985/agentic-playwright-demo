@@ -1,13 +1,13 @@
 import { test, expect } from "@fixtures/base";
-import { CheckoutPage } from "../../src/business/pages/shop/checkout.page";
-import { InventoryPage } from "../../src/business/pages/shop/inventory.page";
-import { LoginPage } from "../../src/business/pages/shop/login.page";
+import { CheckoutPage } from "../../src/business/pages/automation-test-store-local/checkout.page";
+import { InventoryPage } from "../../src/business/pages/automation-test-store-local/inventory.page";
+import { LoginPage } from "../../src/business/pages/automation-test-store-local/login.page";
 
 // SH-01…SH-04: SL-01…SL-04 ported to the local shop (issue #6). These
 // replace the issue #5 wiring smoke tests, which only proved the default
 // project could reach the shop; the scenarios below assert the same
 // behavior as the Sauce Demo originals against the deterministic target.
-test.describe("Local Shop E-commerce Application", () => {
+test.describe("Automation Test Store (local app)", () => {
   let login: LoginPage;
   let inventory: InventoryPage;
   let checkout: CheckoutPage;

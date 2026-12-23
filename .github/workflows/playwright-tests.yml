@@ -2,14 +2,14 @@ name: Playwright tests (reusable)
 
 # Shared Playwright pipeline for every suite in this repo: sharded run
 # -> blob reports -> merged HTML report artifact -> optional publish
-# to GitHub Pages. Callers (shop-tests.yml, external-tests.yml) stay
+# to GitHub Pages. Local and live callers stay
 # thin: triggers plus inputs, nothing else.
 #
 # Pages publishing deliberately does NOT use actions/deploy-pages:
-# a Pages artifact deploy replaces the whole site, so shop and
-# external would overwrite each other on every run. Instead each
+# a Pages artifact deploy replaces the whole site, so the two suites
+# would overwrite each other on every run. Instead each
 # suite publishes into its own subfolder of the gh-pages branch
-# (shop/, external/), preserving the other suite's folder. The
+# (automation-test-store-local/, automation-test-store-live/), preserving the other suite's folder. The
 # branch is kept as a single amended commit (force-with-lease), so
 # report binaries do not grow the repository history; the 7-day
 # report artifacts remain the auditable copy.
@@ -200,8 +200,8 @@ jobs:
           <title>agentic-playwright-demo reports</title>
           <h1>Playwright reports</h1>
           <ul>
-            <li><a href="shop/">Shop tests (local app)</a></li>
-            <li><a href="external/">External tests (live sites)</a></li>
+            <li><a href="automation-test-store-local/">Automation Test Store (local app)</a></li>
+            <li><a href="automation-test-store-live/">Automation Test Store (live app)</a></li>
           </ul>
           EOF
             touch pages-site/.nojekyll

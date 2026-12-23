@@ -27,13 +27,16 @@ merges. The full flow is in [docs/workflow.md](./docs/workflow.md).
 
 ## Targets
 
-- **Local shop** (`apps/shop/`, default): a tiny deterministic store in
+- **Automation Test Store (local app)** (`apps/automation-test-store-local/`, default): a tiny deterministic store in
   this repo, 5 scenarios (SH-01…SH-05). `npm test` runs only this
   project; Playwright auto-starts the shop via `webServer`, no live
   site and no Docker needed.
-- **Automation Test Store** (opt-in, live site): proves the approach on
+- **Automation Test Store (live app)** (opt-in): proves the approach on
   an app we don't control. Runs nightly and on manual dispatch, not as
   a PR gate, so someone else's downtime is not this repo's flake.
+
+The local fixture currently has different products and flows from the live
+site; these names do not imply scenario or behavior parity.
 
 ## Quickstart
 
@@ -46,26 +49,26 @@ npm install
 npx playwright install chromium
 
 npm test                # default gate: local shop, auto-started
-npm run test:external   # opt-in live Automation Test Store
+npm run test:live       # opt-in live Automation Test Store
 ```
 
 Run the shop yourself instead of letting Playwright start it — a
 running shop is reused:
 
 ```bash
-npm run shop                  # standalone, http://localhost:3000
+npm run store:local           # standalone, http://localhost:3000
 # or: docker compose up -d --wait   (then: docker compose down)
 ```
 
-If port 3000 is taken: `SHOP_URL=http://localhost:3001 npm test`
-(Playwright starts the shop there; with Compose, keep `SHOP_PORT` in
+If port 3000 is taken: `AUTOMATION_TEST_STORE_LOCAL_URL=http://localhost:3001 npm test`
+(Playwright starts the shop there; with Compose, keep `AUTOMATION_TEST_STORE_LOCAL_PORT` in
 sync). View the HTML report with
 `npx playwright show-report .playwright-results/report`.
 
 Contributor commands:
 
 ```bash
-npm run shop:test        # shop fixture unit tests
+npm run test:local-app   # local fixture unit tests
 npm run test:launcher    # launcher unit tests
 npm run test:assertions  # checker unit tests
 npm run check:assertions # checker on this branch vs main, like a PR
@@ -81,7 +84,7 @@ npm run check:assertions # checker on this branch vs main, like a PR
 4. Run the launcher:
 
    ```bash
-   npm run agentic-pw -- --sut shop   # omit --sut for every SUT
+   npm run agentic-pw -- --sut automation-test-store-local   # omit --sut for every SUT
    ```
 
    The agent explores the app, creates or updates page objects and the
@@ -133,7 +136,7 @@ endpoint is monitored and GraphQL monitoring is off
 
 ## CI
 
-- **Playwright workflow** (push, PR, manual): shop project in two
+- **Automation Test Store (local app)** workflow (push, PR, manual): local project in two
   shards, plus launcher and shop unit tests. One retry in CI, so a
   flaky failure produces a trace; locally retries are 0 — fail fast.
   Runs on `main` publish the merged report to GitHub Pages; PR and
@@ -141,10 +144,14 @@ endpoint is monitored and GraphQL monitoring is off
 - **Guardrails workflow** (PR): checker unit tests, then the assertion
   checker against the base branch, re-run when the label is applied
   or removed.
-- **External tests workflow** (nightly 06:00 UTC, manual): the live
+- **Automation Test Store (live app)** workflow (nightly 06:00 UTC, manual): the live
   Automation Test Store project.
 
 No workflow invokes Copilot or needs a Copilot token.
+
+The renamed workflows change CI check names and publish to new Pages paths:
+`automation-test-store-local/` and `automation-test-store-live/`. Update
+branch protection and bookmarks as needed; old report paths are not redirected.
 
 ## Project structure
 
@@ -155,12 +162,12 @@ src/framework/components/      BaseComponent (guarded actions)
 src/framework/fixtures/        Shared Playwright fixtures
 src/framework/utils/           Network, resource-wait and UI guards
 src/framework/scripts/         Launcher and checker (+ unit tests)
-apps/shop/                     Local shop fixture (default target)
-tests/shop/                    Shop tests (default project)
-tests/automation-test-store/   Live-site tests (opt-in)
+apps/automation-test-store-local/   Local fixture (default target)
+tests/automation-test-store-local/  Local tests (default project)
+tests/automation-test-store-live/   Live-site tests (opt-in)
 docs/                          Workflow, checker and network docs
 .github/skills/                Agent skills
-.github/workflows/             Playwright, Guardrails, External
+.github/workflows/             Local, live, reusable Playwright, Guardrails
 docker-compose.yml             Shop standalone via Docker
 ```
 

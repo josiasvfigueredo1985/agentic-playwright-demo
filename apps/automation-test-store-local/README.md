@@ -1,9 +1,12 @@
-# Local shop (`apps/shop/`)
+# Automation Test Store (local app)
 
 A tiny, deterministic store used as the default test target for this repo
 (Phase 1, issue #4). It exists so tests and evaluation runs don't depend on
 live third-party sites, and so breakages can be seeded into a target we
 control (Phase 2).
+
+The fixture's current products and scenarios differ from the live
+Automation Test Store; it is not a behaviorally equivalent replica.
 
 **It is a test fixture, not a product.** Keep it deliberately boring: no
 framework, no auth library, no database, no build step, no new dependencies
@@ -15,14 +18,14 @@ growing it — every feature here is maintenance that doesn't test anything.
 From the repo root:
 
 ```bash
-npm run shop          # http://localhost:3000
+npm run store:local    # http://localhost:3000
 ```
 
 Or directly:
 
 ```bash
-node apps/shop/server.mjs
-PORT=3001 node apps/shop/server.mjs   # custom port
+node apps/automation-test-store-local/server.mjs
+PORT=3001 node apps/automation-test-store-local/server.mjs   # custom port
 ```
 
 Or with Docker Compose from the repo root (issue #5):
@@ -33,15 +36,15 @@ npm test                      # Playwright reuses the running shop
 docker compose down
 ```
 
-`SHOP_PORT=3001 docker compose up -d --wait` changes the host port (keep
-`SHOP_URL=http://localhost:3001` in sync for tests). You usually don't need
+`AUTOMATION_TEST_STORE_LOCAL_PORT=3001 docker compose up -d --wait` changes the host port (keep
+`AUTOMATION_TEST_STORE_LOCAL_URL=http://localhost:3001` in sync for tests). You usually don't need
 Compose at all: `npm test` auto-starts the shop via Playwright's
 `webServer` block, locally and in CI.
 
 Smoke tests for the fixture itself:
 
 ```bash
-npm run shop:test
+npm run test:local-app
 ```
 
 ## Seeded data
