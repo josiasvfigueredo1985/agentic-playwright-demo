@@ -20,7 +20,7 @@ merges. The full flow is in [docs/workflow.md](./docs/workflow.md).
 | --- | --- |
 | **QA** | Decides what to test and what to validate. Writes the scenarios, reviews the PR, merges, signs exceptions. |
 | **Launcher** (`npm run agentic-pw`) | Coordinates the run: refuses a dirty tree, creates an `agent/*` branch, invokes the agent, re-runs the tests independently, commits only allowed paths. PR creation is opt-in (`--pr`). |
-| **Agent** (GitHub Copilot CLI) | Explores the app, implements or updates tests and page/component objects. Does not author intent, does not change scenarios. |
+| **Agent** (GitHub Copilot CLI by default, Claude Code with `--agent claude`) | Explores the app, implements or updates tests and page/component objects. Does not author intent, does not change scenarios. |
 | **Skills** (`.github/skills/`) | Versioned instructions and code standards the agent reads from the repo. |
 | **Checker** (Guardrails workflow) | Deterministic CI script that fails the PR when assertions are removed/weakened, skips are added, or scenario↔test sync breaks. |
 | **Label** (`assertion-change-approved`) | The QA's signed exception: turns a checker violation into a visible warning for an intentional change. |
@@ -41,8 +41,10 @@ site; these names do not imply scenario or behavior parity.
 ## Quickstart
 
 Prerequisites: Node 24 (see `.nvmrc`; `>=22` also works) and, for the
-agent commands, the GitHub Copilot CLI with an active subscription
-(`copilot`, then `/login` on first use).
+agent commands, one supported agent CLI with an active subscription:
+[GitHub Copilot CLI](./docs/setup-copilot.md) (default) or
+[Claude Code](./docs/setup-claude.md) (`--agent claude`). Each setup
+guide covers install, sign-in, and verification.
 
 ```bash
 npm install
