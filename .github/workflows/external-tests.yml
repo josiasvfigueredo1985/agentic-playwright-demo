@@ -1,88 +1,28 @@
-name: External tests (live sites)
+name: Automation Test Store (live site)
 
 # Automation Test Store is a live third-party site: useful proof the
 # approach works on an app we don't control, but too flaky to gate PRs
 # on. It runs nightly and on demand instead of in the default gate.
+# The pipeline itself lives in playwright-tests.yml (reusable);
+# this caller only declares triggers and suite inputs.
+
 on:
   schedule:
     - cron: "0 6 * * *" # daily 06:00 UTC
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
   external-tests:
-    name: External tests (shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shardIndex: [1, 2]
-        shardTotal: [2]
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Chromium and system dependencies
-        run: npx --no-install playwright install --with-deps chromium
-
-      - name: Run external Playwright tests
-        run: npm run test:external -- --reporter=blob,list --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
-
-      - name: Upload blob report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: external-blob-report-${{ matrix.shardIndex }}
-          path: blob-report/
-          retention-days: 7
-          if-no-files-found: ignore
-
-  merge-reports:
-    name: Merge external reports
-    needs: external-tests
-    if: ${{ always() && needs.external-tests.result != 'cancelled' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Download blob reports
-        uses: actions/download-artifact@v8
-        with:
-          path: all-blob-reports
-          pattern: external-blob-report-*
-          merge-multiple: true
-
-      - name: Merge into an HTML report
-        run: npx --no-install playwright merge-reports --reporter html ./all-blob-reports
-        env:
-          PLAYWRIGHT_HTML_OPEN: never
-
-      - name: Upload external Playwright report
-        uses: actions/upload-artifact@v7
-        with:
-          name: external-playwright-report
-          path: playwright-report/
-          retention-days: 7
-          if-no-files-found: error
+    name: Automation Test Store (live site)
+    # Ceiling for the reusable workflow: test/merge jobs downgrade
+    # to contents: read; only publish-pages uses contents: write
+    # to push the gh-pages branch.
+    permissions:
+      contents: write
+    uses: ./.github/workflows/playwright-tests.yml
+    with:
+      suite-name: External
+      test-command: npm run test:external
+      artifact-prefix: external
+      pages-path: external
+      publish-pages: true

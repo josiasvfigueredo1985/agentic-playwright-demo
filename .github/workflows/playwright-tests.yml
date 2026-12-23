@@ -1,0 +1,245 @@
+name: Playwright tests (reusable)
+
+# Shared Playwright pipeline for every suite in this repo: sharded run
+# -> blob reports -> merged HTML report artifact -> optional publish
+# to GitHub Pages. Callers (shop-tests.yml, external-tests.yml) stay
+# thin: triggers plus inputs, nothing else.
+#
+# Pages publishing deliberately does NOT use actions/deploy-pages:
+# a Pages artifact deploy replaces the whole site, so shop and
+# external would overwrite each other on every run. Instead each
+# suite publishes into its own subfolder of the gh-pages branch
+# (shop/, external/), preserving the other suite's folder. The
+# branch is kept as a single amended commit (force-with-lease), so
+# report binaries do not grow the repository history; the 7-day
+# report artifacts remain the auditable copy.
+#
+# URLs: /<pages-path>/ is stable and redirects to the latest run;
+# /<pages-path>/runs/<run-id>-<run-attempt>/ is the unique,
+# shareable URL for one run. The last 10 runs per suite are kept.
+
+on:
+  workflow_call:
+    inputs:
+      suite-name:
+        description: "Display name of the suite, e.g. Shop or External"
+        required: true
+        type: string
+      test-command:
+        description: "Command that runs the suite, e.g. npm test"
+        required: true
+        type: string
+      artifact-prefix:
+        description: "Prefix for report artifacts, e.g. shop or external"
+        required: true
+        type: string
+      pages-path:
+        description: "Subfolder on gh-pages for this suite, e.g. shop"
+        required: true
+        type: string
+      publish-pages:
+        description: "Publish the HTML report to GitHub Pages (main only)"
+        required: false
+        type: boolean
+        default: false
+      extra-test-command:
+        description: "Optional command run in each shard before the suite"
+        required: false
+        type: string
+        default: ""
+
+jobs:
+  test:
+    name: Tests (shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shardIndex: [1, 2]
+        shardTotal: [2]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium and system dependencies
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Run extra checks
+        if: ${{ inputs.extra-test-command != '' }}
+        run: ${{ inputs.extra-test-command }}
+
+      - name: Run ${{ inputs.suite-name }} Playwright tests
+        run: ${{ inputs.test-command }} -- --reporter=blob,list --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+
+      - name: Upload blob report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifact-prefix }}-blob-report-${{ matrix.shardIndex }}
+          path: blob-report/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  merge-reports:
+    name: Merge reports
+    needs: test
+    if: ${{ always() && needs.test.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download blob reports
+        uses: actions/download-artifact@v8
+        with:
+          path: all-blob-reports
+          pattern: ${{ inputs.artifact-prefix }}-blob-report-*
+          merge-multiple: true
+
+      - name: Merge into an HTML report
+        run: npx --no-install playwright merge-reports --reporter html ./all-blob-reports
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+
+      - name: Upload ${{ inputs.suite-name }} Playwright report
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifact-prefix }}-playwright-report
+          path: playwright-report/
+          retention-days: 7
+          if-no-files-found: error
+
+  publish-pages:
+    name: Publish report to GitHub Pages
+    needs: merge-reports
+    # Only main publishes: a PR or branch run must never overwrite
+    # the public report. On other refs this job shows as skipped.
+    if: ${{ always() && inputs.publish-pages && needs.merge-reports.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Playwright report
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ inputs.artifact-prefix }}-playwright-report
+          path: report-artifact
+
+      - name: Publish report to gh-pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_PATH: ${{ inputs.pages-path }}
+          SUITE_NAME: ${{ inputs.suite-name }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git"
+          run_dir="${RUN_ID}-${RUN_ATTEMPT}"
+
+          # Retry loop: if the other suite publishes while we work,
+          # force-with-lease rejects our push and we re-clone the
+          # fresh branch and re-apply, so neither suite clobbers
+          # the other's subfolder.
+          for attempt in 1 2 3; do
+            rm -rf pages-site
+            if git clone --quiet --depth 1 --branch gh-pages "$remote" pages-site 2>/dev/null; then
+              base_sha="$(git -C pages-site rev-parse HEAD)"
+            else
+              # First publish ever: create the branch as an orphan.
+              git init --quiet pages-site
+              git -C pages-site checkout --quiet --orphan gh-pages
+              git -C pages-site remote add origin "$remote"
+              base_sha=""
+            fi
+
+            mkdir -p "pages-site/${PAGES_PATH}/runs/${run_dir}"
+            rsync -a --delete "report-artifact/" "pages-site/${PAGES_PATH}/runs/${run_dir}/"
+
+            # Stable suite URL redirects to the latest unique run URL.
+            cat > "pages-site/${PAGES_PATH}/index.html" <<EOF
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>${SUITE_NAME} Playwright report</title>
+          <meta http-equiv="refresh" content="0; url=runs/${run_dir}/">
+          <a href="runs/${run_dir}/">Latest ${SUITE_NAME} Playwright report</a>
+          EOF
+
+            # Keep the last 10 runs of this suite; prune older ones.
+            ls "pages-site/${PAGES_PATH}/runs" | sort -t- -k1,1n | head -n -10 \
+              | while read -r old; do rm -rf "pages-site/${PAGES_PATH}/runs/${old}"; done
+
+            # Landing page linking both suites, regenerated each time.
+            cat > pages-site/index.html <<'EOF'
+          <!doctype html>
+          <meta charset="utf-8">
+          <title>agentic-playwright-demo reports</title>
+          <h1>Playwright reports</h1>
+          <ul>
+            <li><a href="shop/">Shop tests (local app)</a></li>
+            <li><a href="external/">External tests (live sites)</a></li>
+          </ul>
+          EOF
+            touch pages-site/.nojekyll
+
+            git -C pages-site config user.name "github-actions[bot]"
+            git -C pages-site config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C pages-site add -A
+            if git -C pages-site diff --cached --quiet; then
+              echo "Report unchanged; nothing to publish."
+              exit 0
+            fi
+            # Single-commit branch: amend instead of stacking report
+            # binaries into history.
+            if [ -n "$base_sha" ]; then
+              git -C pages-site commit --quiet --amend -m "docs: publish Playwright reports [skip ci]"
+              if git -C pages-site push --quiet --force-with-lease="gh-pages:${base_sha}" origin HEAD:gh-pages; then
+                break
+              fi
+              echo "gh-pages moved under us (attempt ${attempt}); retrying."
+            else
+              git -C pages-site commit --quiet -m "docs: publish Playwright reports [skip ci]"
+              if git -C pages-site push --quiet origin HEAD:gh-pages; then
+                break
+              fi
+              echo "First publish raced another suite (attempt ${attempt}); retrying."
+            fi
+            if [ "$attempt" = "3" ]; then
+              echo "::error::Could not publish to gh-pages after 3 attempts."
+              exit 1
+            fi
+          done
+
+          owner="${REPOSITORY%%/*}"
+          repo="${REPOSITORY##*/}"
+          base_url="https://${owner}.github.io/${repo}"
+          {
+            echo "## ${SUITE_NAME} Playwright report"
+            echo
+            echo "- Latest (stable): ${base_url}/${PAGES_PATH}/"
+            echo "- This run (unique): ${base_url}/${PAGES_PATH}/runs/${run_dir}/"
+          } >> "$GITHUB_STEP_SUMMARY"
