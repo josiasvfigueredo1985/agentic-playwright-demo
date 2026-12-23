@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  external:
+  external-tests:
     name: External tests (shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -48,3 +48,41 @@ jobs:
           path: blob-report/
           retention-days: 7
           if-no-files-found: ignore
+
+  merge-reports:
+    name: Merge external reports
+    needs: external-tests
+    if: ${{ always() && needs.external-tests.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download blob reports
+        uses: actions/download-artifact@v8
+        with:
+          path: all-blob-reports
+          pattern: external-blob-report-*
+          merge-multiple: true
+
+      - name: Merge into an HTML report
+        run: npx --no-install playwright merge-reports --reporter html ./all-blob-reports
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+
+      - name: Upload external Playwright report
+        uses: actions/upload-artifact@v7
+        with:
+          name: external-playwright-report
+          path: playwright-report/
+          retention-days: 7
+          if-no-files-found: error

@@ -1,4 +1,4 @@
-name: Guardrails
+name: Assertion guardrails
 
 # Assertion-weakening gate (Phase 1, issue #10): runs the checker from
 # issue #9 on every PR so an agent/healer cannot silently delete or
