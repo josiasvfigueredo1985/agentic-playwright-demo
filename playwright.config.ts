@@ -50,7 +50,7 @@ export default defineConfig({
   use: {
     browserName: "chromium",
     screenshot: "only-on-failure",
-    trace: "on-first-retry",
+    trace: "retain-on-failure",
   },
   // Auto-start the shop for local/CI runs. CI uses webServer rather than a
   // compose service: one mechanism everywhere, no Docker dependency on the

@@ -1,4 +1,4 @@
-name: Automation Test Store (live site)
+name: Automation Test Store (live app)
 
 # Automation Test Store is a live third-party site: useful proof the
 # approach works on an app we don't control, but too flaky to gate PRs
