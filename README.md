@@ -19,8 +19,8 @@ merges. The full flow is in [docs/workflow.md](./docs/workflow.md).
 | Actor | Responsibility |
 | --- | --- |
 | **QA** | Decides what to test and what to validate. Writes the scenarios, reviews the PR, merges, signs exceptions. |
-| **Launcher** (`npm run agentic-pw`) | Coordinates the run: refuses a dirty tree, creates an `agent/*` branch, invokes the agent, re-runs the tests independently, commits only allowed paths. PR creation is opt-in (`--pr`). |
-| **Agent** (GitHub Copilot CLI) | Explores the app, implements or updates tests and page/component objects. Does not author intent, does not change scenarios. |
+| **Launcher** (`npm run agentic-pw`) | Coordinates the run: refuses a dirty tree, creates an `agent/*` branch, invokes the selected agent, re-runs the tests independently, commits only allowed paths. PR creation is opt-in (`--pr`). |
+| **Agent** (GitHub Copilot CLI or Claude Code CLI) | Explores the app, implements or updates tests and page/component objects. Does not author intent, does not change scenarios. |
 | **Skills** (`.github/skills/`) | Versioned instructions and code standards the agent reads from the repo. |
 | **Checker** (Guardrails workflow) | Deterministic CI script that fails the PR when assertions are removed/weakened, skips are added, or scenario↔test sync breaks. |
 | **Label** (`assertion-change-approved`) | The QA's signed exception: turns a checker violation into a visible warning for an intentional change. |
@@ -41,8 +41,8 @@ site; these names do not imply scenario or behavior parity.
 ## Quickstart
 
 Prerequisites: Node 24 (see `.nvmrc`; `>=22` also works) and, for the
-agent commands, the GitHub Copilot CLI with an active subscription
-(`copilot`, then `/login` on first use).
+agent commands, either the GitHub Copilot CLI or Claude Code CLI, installed
+and authenticated.
 
 ```bash
 npm install
@@ -86,7 +86,8 @@ npm run check:assertions # checker on this branch vs main, like a PR
 4. Run the launcher:
 
    ```bash
-   npm run agentic-pw -- --sut automation-test-store-local   # omit --sut for every SUT
+   npm run agentic-pw -- --sut automation-test-store-local                # Copilot is the default
+   npm run agentic-pw -- --agent claude --sut automation-test-store-local # use Claude Code
    ```
 
    The agent explores the app, creates or updates page objects and the
@@ -108,10 +109,10 @@ reported, never papered over. Details:
 - **Launcher at entry:** never runs the agent on `main`, refuses a
   dirty tree or detached HEAD, commits only `tests/`,
   `src/business/pages/`, `src/business/features/`, and
-  `playwright.config.ts`. It runs Copilot with `--allow-all-tools`:
-  branch isolation is a change-management guardrail, not a sandbox —
-  run it only on trusted code in an isolated environment with minimal
-  credentials.
+  `playwright.config.ts`. Copilot runs with `--allow-all-tools`; Claude Code
+  runs with `dontAsk` and a limited tool allowlist. Branch isolation is a
+  change-management guardrail, not a sandbox — run either agent only on
+  trusted code in an isolated environment with minimal credentials.
 - **Skill during generation:** intent is never substituted. A product
   the scenario expects and the app does not show is a failure to
   report, not a reason to test something else. Code standards: atomic

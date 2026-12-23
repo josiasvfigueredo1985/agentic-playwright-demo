@@ -40,6 +40,29 @@ const AGENTS = {
       ? `Use the /spec-driven-playwright skill to synchronize only SUT "${sut}": src/business/features/${sut}/ and the matching Playwright project and tests. Do not modify or run tests for other SUTs.`
       : 'Use the /spec-driven-playwright skill to synchronize all SUTs and their matching Playwright projects.'),
   },
+  claude: {
+    displayName: 'Claude Code',
+    command: () => (process.platform === 'win32' ? 'claude.exe' : 'claude'),
+    args: (prompt, temporaryDirectory) => [
+      '-p',
+      prompt,
+      '--permission-mode',
+      'dontAsk',
+      '--add-dir',
+      temporaryDirectory,
+      '--allowedTools',
+      'Read',
+      'Edit',
+      'Write',
+      'Glob',
+      'Grep',
+      'Bash(npm test:*)',
+      'Bash(playwright-cli:*)',
+    ],
+    skillInstruction: sut => (sut
+      ? `Read and follow .github/skills/spec-driven-playwright/SKILL.md and .github/skills/playwright-cli/SKILL.md to synchronize only SUT "${sut}": src/business/features/${sut}/ and the matching Playwright project and tests. Do not modify or run tests for other SUTs.`
+      : 'Read and follow .github/skills/spec-driven-playwright/SKILL.md and .github/skills/playwright-cli/SKILL.md to synchronize all SUTs and their matching Playwright projects.'),
+  },
 };
 const DEFAULT_AGENT = 'copilot';
 function findFeatures(directory, isRoot = true) {
@@ -219,7 +242,7 @@ function main(run = spawnSync, featureDirectory = featuresRoot, args = [], deps 
       JSON.stringify(completionFile),
       'If an expected behavior remains genuinely ambiguous after relevant exploration, or validation fails, explain the problem and do not write the completion file.',
     ].join('\n');
-    const result = run(adapter.command(), adapter.args(prompt), { cwd, stdio: ['ignore', 'inherit', 'inherit'] });
+    const result = run(adapter.command(), adapter.args(prompt, temporaryDirectory), { cwd, stdio: ['ignore', 'inherit', 'inherit'] });
     if (result.error) throw result.error;
     if (result.status === null) throw new Error(`${adapter.displayName} terminated by ${result.signal}.`);
     if (result.status !== 0) {

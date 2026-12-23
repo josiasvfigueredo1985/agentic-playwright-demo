@@ -109,6 +109,43 @@ test("starts Copilot for a feature even when no test directory exists", () => {
   });
 });
 
+test("starts Claude Code with project skills and a bounded unattended tool allowlist", () => {
+  withDirectory((directory) => {
+    mkdirSync(path.join(directory, "nested"), { recursive: true });
+    writeFileSync(
+      path.join(directory, "nested", "example.feature"),
+      "Scenario: [EX-01] Example\n",
+    );
+    const calls = [];
+    const result = main((command, args, options) => {
+      calls.push({ command, args, options });
+      if (calls.length === 1) complete(args[args.indexOf("-p") + 1]);
+      return { status: 0 };
+    }, directory, ["--agent", "claude", "--sut", "nested"], deps(fakeGit()));
+    const prompt = calls[0].args[1];
+    assert.equal(result, 0);
+    assert.equal(calls.length, 2);
+    assert.match(calls[0].command, /^claude(?:\.exe)?$/);
+    assert.equal(calls[0].args[0], "-p");
+    assert.match(prompt, /only SUT "nested"/);
+    assert.equal(calls[0].args[calls[0].args.indexOf("--permission-mode") + 1], "dontAsk");
+    assert.ok(calls[0].args.includes("--add-dir"));
+    assert.ok(calls[0].args.includes("Read"));
+    assert.ok(calls[0].args.includes("Edit"));
+    assert.ok(calls[0].args.includes("Write"));
+    assert.ok(calls[0].args.includes("Bash(npm test:*)"));
+    assert.ok(calls[0].args.includes("Bash(playwright-cli:*)"));
+    assert.equal(calls[0].args.at(-1), "Bash(playwright-cli:*)");
+    assert.match(prompt, /\.github\/skills\/spec-driven-playwright\/SKILL\.md/);
+    assert.match(prompt, /\.github\/skills\/playwright-cli\/SKILL\.md/);
+    assert.match(prompt, /Only after the entire task is complete/);
+    assert.equal(
+      calls[1].args.at(-1),
+      process.platform === "win32" ? "npm test -- --project=nested" : "--project=nested",
+    );
+  });
+});
+
 test("starts Copilot even when an existing feature changes without changing its ID", () => {
   withDirectory((directory) => {
     const feature = path.join(directory, "example.feature");
@@ -390,8 +427,9 @@ test("parses launcher arguments, branch names, porcelain status, and allowed pat
   );
   assert.equal(parseArgs(["--agent", "copilot"]).agent, "copilot");
   assert.equal(DEFAULT_AGENT, "copilot");
-  assert.deepEqual(Object.keys(AGENTS), ["copilot"]);
+  assert.deepEqual(Object.keys(AGENTS), ["copilot", "claude"]);
   assert.throws(() => parseArgs(["--agent"]), /Usage:/);
+  assert.equal(parseArgs(["--agent", "claude"]).agent, "claude");
   assert.throws(() => parseArgs(["--agent", "unknown"]), /Usage:/);
   assert.throws(() => parseArgs(["--agent", "copilot", "--agent", "copilot"]), /Usage:/);
   assert.throws(() => parseArgs(["--unknown"]), /Usage:/);
