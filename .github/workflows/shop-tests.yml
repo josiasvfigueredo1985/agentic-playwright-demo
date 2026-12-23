@@ -1,4 +1,9 @@
-name: Playwright tests
+name: Shop tests (local app)
+
+# Default gate: deterministic local shop suite on every push/PR.
+# Live-site suite lives in external-tests.yml (nightly/manual).
+# Both test workflows share the same shape: sharded run -> blob
+# reports -> merged HTML report artifact (7-day retention).
 
 on:
   push:
@@ -9,8 +14,8 @@ permissions:
   contents: read
 
 jobs:
-  e2e:
-    name: Tests (shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }})
+  shop-tests:
+    name: Shop tests (shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -43,22 +48,22 @@ jobs:
       # Default gate: local shop project only (deterministic, offline).
       # Live Automation Test Store project is opt-in and runs
       # in the external-tests workflow (nightly/manual), not here.
-      - name: Run Playwright tests
+      - name: Run shop Playwright tests
         run: npm test -- --reporter=blob,list --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
 
       - name: Upload blob report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: blob-report-${{ matrix.shardIndex }}
+          name: shop-blob-report-${{ matrix.shardIndex }}
           path: blob-report/
-          retention-days: 1
+          retention-days: 7
           if-no-files-found: ignore
 
   merge-reports:
-    name: Merge reports
-    needs: e2e
-    if: ${{ always() && needs.e2e.result != 'cancelled' }}
+    name: Merge shop reports
+    needs: shop-tests
+    if: ${{ always() && needs.shop-tests.result != 'cancelled' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -77,7 +82,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           path: all-blob-reports
-          pattern: blob-report-*
+          pattern: shop-blob-report-*
           merge-multiple: true
 
       - name: Merge into an HTML report
@@ -85,10 +90,10 @@ jobs:
         env:
           PLAYWRIGHT_HTML_OPEN: never
 
-      - name: Upload Playwright report
+      - name: Upload shop Playwright report
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: shop-playwright-report
           path: playwright-report/
           retention-days: 7
           if-no-files-found: error
@@ -112,7 +117,7 @@ jobs:
       - name: Download Playwright report
         uses: actions/download-artifact@v8
         with:
-          name: playwright-report
+          name: shop-playwright-report
           path: report-artifact
 
       - name: Upload report to GitHub Pages
