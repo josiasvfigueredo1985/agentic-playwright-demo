@@ -58,6 +58,7 @@ const AGENTS = {
       'Grep',
       'Bash(npm test:*)',
       'Bash(playwright-cli:*)',
+      'Bash(npx --no-install playwright:*)',
     ],
     skillInstruction: sut => (sut
       ? `Read and follow .github/skills/spec-driven-playwright/SKILL.md and .github/skills/playwright-cli/SKILL.md to synchronize only SUT "${sut}": src/business/features/${sut}/ and the matching Playwright project and tests. Do not modify or run tests for other SUTs.`

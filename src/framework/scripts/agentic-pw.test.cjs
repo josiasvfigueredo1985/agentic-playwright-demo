@@ -135,7 +135,8 @@ test("starts Claude Code with project skills and a bounded unattended tool allow
     assert.ok(calls[0].args.includes("Write"));
     assert.ok(calls[0].args.includes("Bash(npm test:*)"));
     assert.ok(calls[0].args.includes("Bash(playwright-cli:*)"));
-    assert.equal(calls[0].args.at(-1), "Bash(playwright-cli:*)");
+    assert.ok(calls[0].args.includes("Bash(npx --no-install playwright:*)"));
+    assert.equal(calls[0].args.at(-1), "Bash(npx --no-install playwright:*)");
     assert.match(prompt, /\.github\/skills\/spec-driven-playwright\/SKILL\.md/);
     assert.match(prompt, /\.github\/skills\/playwright-cli\/SKILL\.md/);
     assert.match(prompt, /Only after the entire task is complete/);
