@@ -32,13 +32,15 @@ Or with Docker Compose from the repo root (issue #5):
 
 ```bash
 docker compose up -d --wait   # http://localhost:3000, healthcheck-gated
-npm test                      # Playwright reuses the running shop
+npm test                      # Playwright reuses the running local app
 docker compose down
 ```
 
-`AUTOMATION_TEST_STORE_LOCAL_PORT=3001 docker compose up -d --wait` changes the host port (keep
-`AUTOMATION_TEST_STORE_LOCAL_URL=http://localhost:3001` in sync for tests). You usually don't need
-Compose at all: `npm test` auto-starts the shop via Playwright's
+`AUTOMATION_TEST_STORE_LOCAL_PORT=3001 docker compose up -d --wait`
+changes the host port (keep
+`AUTOMATION_TEST_STORE_LOCAL_URL=http://localhost:3001` in sync for
+tests). You usually don't need Compose at all: `npm test` auto-starts
+the local app via Playwright's
 `webServer` block, locally and in CI.
 
 Smoke tests for the fixture itself:
@@ -63,12 +65,13 @@ Light — $9.99, Sauce Labs Bolt T-Shirt — $15.99, Sauce Labs Fleece Jacket �
 $49.99, Sauce Labs Onesie — $7.99 (cheapest), Test.allTheThings() T-Shirt
 (Red) — $15.99.
 
-The flows mirror the Sauce Demo scenarios (SL-01…SL-04): valid login,
-locked-out error (`Epic sadface: Sorry, this user has been locked out.`),
-sort by `Price (low to high)` with the Onesie first at $7.99, and a
-two-item checkout ending in `Thank you for your order!`. Checkout validates
-first name, last name, and postal code; the overview shows item total, 8%
-tax, and total. The catalog also supports a simple name search.
+The local-app scenarios (SH-01…SH-05) cover valid and locked-out login,
+sorting by `Price (low to high)` with the Onesie first at $7.99, and
+two-item checkout ending in `Thank you for your order!`. Checkout
+validates first name, last name, and postal code; the overview shows item
+total, 8% tax, and total. The catalog also supports a simple name search.
+These tests run against this local fixture; they do not test the live
+Automation Test Store.
 
 ## Test-fixture endpoints
 
