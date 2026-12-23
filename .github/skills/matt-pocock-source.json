@@ -14,5 +14,21 @@
     "setup-matt-pocock-skills"
   ],
   "installation": "repository-local vendored copies",
-  "license": "MATT-POCOCK-LICENSE"
+  "license": "MATT-POCOCK-LICENSE",
+  "localPruning": {
+    "date": "2026-12-23",
+    "reason": "Vendored for a GitHub-only repo used via Copilot; removed dead weight so future bundle updates re-apply the same pruning instead of re-adding it.",
+    "removed": [
+      "*/agents/openai.yaml (7 files: Codex/OpenAI interface metadata, unused by Copilot)",
+      "setup-matt-pocock-skills/issue-tracker-gitlab.md (repo is GitHub-only)",
+      "setup-matt-pocock-skills/issue-tracker-local.md (repo is GitHub-only)"
+    ],
+    "edited": [
+      "setup-matt-pocock-skills/SKILL.md (GitHub-only tracker options; removed GitLab/local branches and template links)"
+    ],
+    "kept": [
+      "setup-matt-pocock-skills/triage-labels.md (conditional template, only written if a triage skill is installed later)",
+      "MATT-POCOCK-LICENSE (unchanged)"
+    ]
+  }
 }
