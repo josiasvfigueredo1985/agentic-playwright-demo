@@ -7,7 +7,7 @@ import { LoginPage } from "../../src/business/pages/automation-test-store-local/
 // replace the issue #5 wiring smoke tests, which only proved the default
 // project could reach the shop; the scenarios below assert the same
 // behavior as the Sauce Demo originals against the deterministic target.
-test.describe("Automation Test Store (local app)", () => {
+test.describe("Automation Test Store (local app) shopping cart", () => {
   let login: LoginPage;
   let inventory: InventoryPage;
   let checkout: CheckoutPage;
