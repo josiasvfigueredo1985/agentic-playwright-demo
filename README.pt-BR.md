@@ -32,7 +32,7 @@ documentação detalhada).
 
 - **Automation Test Store (local app)** (`apps/automation-test-store-local/`, padrão): uma lojinha determinística
   dentro deste repositório, 5 cenários (SH-01…SH-05). `npm test` roda
-  só esse projeto; o Playwright sobe a shop automaticamente via
+  só esse projeto; o Playwright sobe a fixture local automaticamente via
   `webServer`, sem site ao vivo e sem Docker.
 - **Automation Test Store (live app)** (opt-in, site ao vivo): prova a abordagem
   numa aplicação que não controlamos. Roda à noite e sob demanda, não
@@ -52,12 +52,13 @@ comandos do agente, o GitHub Copilot CLI com assinatura ativa
 npm install
 npx playwright install chromium
 
-npm test                # gate padrão: shop local, sobe sozinha
+npm test                # gate padrão: Automation Test Store (local app), sobe automaticamente
+npm run test:local       # executa explicitamente a suite local
 npm run test:live       # opt-in: Automation Test Store ao vivo
 ```
 
-Pra rodar a shop você mesmo em vez de deixar o Playwright subir — uma
-shop já rodando é reutilizada:
+Pra rodar o app local você mesmo em vez de deixar o Playwright subir — um
+app local já rodando é reutilizado:
 
 ```bash
 npm run store:local           # standalone, http://localhost:3000
@@ -65,7 +66,7 @@ npm run store:local           # standalone, http://localhost:3000
 ```
 
 Se a porta 3000 estiver ocupada:
-`AUTOMATION_TEST_STORE_LOCAL_URL=http://localhost:3001 npm test` (o Playwright sobe a shop
+`AUTOMATION_TEST_STORE_LOCAL_URL=http://localhost:3001 npm test` (o Playwright sobe o app local
 nessa porta; com Compose, mantenha o `AUTOMATION_TEST_STORE_LOCAL_PORT` em sincronia). Pra
 ver o relatório HTML:
 `npx playwright show-report .playwright-results/report`.
@@ -147,7 +148,7 @@ desligado (`src/framework/utils/network-config.ts`). Detalhes:
 ## CI
 
 - **Workflow Automation Test Store (local app)** (push, PR, manual): projeto local em dois
-  shards, mais testes unitários do launcher e da shop. Um retry no
+  shards, mais testes unitários do launcher e do app local. Um retry no
   CI, pra falha flaky gerar trace; localmente retries são 0 — fail
   fast. Execuções na `main` publicam o relatório no GitHub Pages; PR
   e branch não publicam.
@@ -178,7 +179,7 @@ tests/automation-test-store-live/   Testes do site ao vivo (opt-in)
 docs/                          Docs de workflow, checker e rede
 .github/skills/                Skills do agente
 .github/workflows/             Local, live, Playwright reutilizável, Guardrails
-docker-compose.yml             Shop standalone via Docker
+docker-compose.yml             App local standalone via Docker
 ```
 
 ## Licença

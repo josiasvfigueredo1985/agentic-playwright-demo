@@ -29,7 +29,7 @@ merges. The full flow is in [docs/workflow.md](./docs/workflow.md).
 
 - **Automation Test Store (local app)** (`apps/automation-test-store-local/`, default): a tiny deterministic store in
   this repo, 5 scenarios (SH-01…SH-05). `npm test` runs only this
-  project; Playwright auto-starts the shop via `webServer`, no live
+  project; Playwright auto-starts the local fixture via `webServer`, no live
   site and no Docker needed.
 - **Automation Test Store (live app)** (opt-in): proves the approach on
   an app we don't control. Runs nightly and on manual dispatch, not as
@@ -48,21 +48,23 @@ agent commands, the GitHub Copilot CLI with an active subscription
 npm install
 npx playwright install chromium
 
-npm test                # default gate: local shop, auto-started
+npm test                # default gate: Automation Test Store (local app), auto-started
+npm run test:local       # explicitly run the local app suite
 npm run test:live       # opt-in live Automation Test Store
 ```
 
-Run the shop yourself instead of letting Playwright start it — a
-running shop is reused:
+Run the local app yourself instead of letting Playwright start it — an
+already-running local app is reused:
 
 ```bash
 npm run store:local           # standalone, http://localhost:3000
 # or: docker compose up -d --wait   (then: docker compose down)
 ```
 
-If port 3000 is taken: `AUTOMATION_TEST_STORE_LOCAL_URL=http://localhost:3001 npm test`
-(Playwright starts the shop there; with Compose, keep `AUTOMATION_TEST_STORE_LOCAL_PORT` in
-sync). View the HTML report with
+If port 3000 is taken:
+`AUTOMATION_TEST_STORE_LOCAL_URL=http://localhost:3001 npm test`
+(Playwright starts the local app there; with Compose, keep
+`AUTOMATION_TEST_STORE_LOCAL_PORT` in sync). View the HTML report with
 `npx playwright show-report .playwright-results/report`.
 
 Contributor commands:
@@ -137,7 +139,7 @@ endpoint is monitored and GraphQL monitoring is off
 ## CI
 
 - **Automation Test Store (local app)** workflow (push, PR, manual): local project in two
-  shards, plus launcher and shop unit tests. One retry in CI, so a
+  shards, plus launcher and local-app unit tests. One retry in CI, so a
   flaky failure produces a trace; locally retries are 0 — fail fast.
   Runs on `main` publish the merged report to GitHub Pages; PR and
   branch runs do not publish.
@@ -168,7 +170,7 @@ tests/automation-test-store-live/   Live-site tests (opt-in)
 docs/                          Workflow, checker and network docs
 .github/skills/                Agent skills
 .github/workflows/             Local, live, reusable Playwright, Guardrails
-docker-compose.yml             Shop standalone via Docker
+docker-compose.yml             Local app standalone via Docker
 ```
 
 ## License
