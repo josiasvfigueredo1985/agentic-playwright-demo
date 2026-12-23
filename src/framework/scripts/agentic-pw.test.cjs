@@ -8,6 +8,7 @@ const {
   DEFAULT_AGENT,
   agentBranchName,
   isAllowedAgentPath,
+  loadConfig,
   main,
   parseArgs,
   parsePorcelain,
@@ -33,6 +34,7 @@ function deps(git, extra = {}) {
     now: () => new Date("2026-12-14T00:00:00Z"),
     shortId: () => "abc123",
     log: () => {},
+    configPath: path.join(os.tmpdir(), `agentic-pw-missing-config-${process.pid}.json`),
     ...extra,
   };
 }
@@ -448,4 +450,58 @@ test("parses launcher arguments, branch names, porcelain status, and allowed pat
   assert.equal(isAllowedAgentPath("playwright.config.ts"), true);
   assert.equal(isAllowedAgentPath("package.json"), false);
   assert.equal(isAllowedAgentPath("src/framework/fixtures/base.ts"), false);
+});
+
+test("config file selects the agent; flag overrides it; absence means default", () => {
+  withDirectory((directory) => {
+    const configPath = path.join(directory, "agentic.config.json");
+    assert.deepEqual(loadConfig(configPath), {});
+    assert.equal(parseArgs([], loadConfig(configPath)).agent, "copilot");
+    writeFileSync(configPath, JSON.stringify({ agent: "claude" }));
+    assert.equal(parseArgs([], loadConfig(configPath)).agent, "claude");
+    assert.equal(parseArgs(["--agent", "copilot"], loadConfig(configPath)).agent, "copilot");
+    writeFileSync(configPath, "{}");
+    assert.equal(parseArgs([], loadConfig(configPath)).agent, "copilot");
+  });
+});
+
+test("invalid config is a usage error before any side effect", () => {
+  withDirectory((directory) => {
+    const configPath = path.join(directory, "agentic.config.json");
+    writeFileSync(configPath, "{ not json");
+    assert.throws(() => loadConfig(configPath), /Invalid agentic\.config\.json/);
+    writeFileSync(configPath, JSON.stringify({ agent: "unknown" }));
+    assert.throws(() => loadConfig(configPath), /unknown agent "unknown".*Supported agents: copilot, claude/);
+    writeFileSync(configPath, JSON.stringify({ agnet: "claude" }));
+    assert.throws(() => loadConfig(configPath), /unknown field "agnet"/);
+    writeFileSync(configPath, JSON.stringify(["claude"]));
+    assert.throws(() => loadConfig(configPath), /expected a JSON object/);
+
+    const git = fakeGit();
+    const calls = [];
+    writeFileSync(configPath, JSON.stringify({ agent: "unknown" }));
+    assert.throws(
+      () => main((...args) => calls.push(args), directory, [], deps(git, { configPath })),
+      /Invalid agentic\.config\.json/,
+    );
+    assert.equal(calls.length, 0);
+    assert.equal(git.calls.length, 0);
+  });
+});
+
+test("main runs the agent selected in the config file with no flag", () => {
+  withDirectory((directory) => {
+    mkdirSync(path.join(directory, "nested"), { recursive: true });
+    writeFileSync(path.join(directory, "nested", "example.feature"), "Scenario: [EX-01] Example\n");
+    const configPath = path.join(directory, "agentic.config.json");
+    writeFileSync(configPath, JSON.stringify({ agent: "claude" }));
+    const calls = [];
+    const result = main((command, args) => {
+      calls.push({ command, args });
+      if (calls.length === 1) complete(args[args.indexOf("-p") + 1]);
+      return { status: 0 };
+    }, directory, ["--sut", "nested"], deps(fakeGit(), { configPath }));
+    assert.equal(result, 0);
+    assert.match(calls[0].command, /^claude(?:\.exe)?$/);
+  });
 });

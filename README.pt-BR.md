@@ -23,7 +23,7 @@ documentação detalhada).
 | --- | --- |
 | **QA** | Decide o que testar e o que validar. Escreve os cenários, revisa o PR, faz o merge, assina exceções. |
 | **Launcher** (`npm run agentic-pw`) | Coordena a execução: recusa working tree suja, cria uma branch `agent/*`, chama o agente selecionado, roda os testes de novo de forma independente, commita só os paths permitidos. Abrir o PR é opt-in (`--pr`). |
-| **Agente** (GitHub Copilot CLI ou Claude Code CLI) | Explora a aplicação, implementa ou atualiza testes e page/component objects. Não inventa intenção, não altera cenários. |
+| **Agente** (selecionado uma vez no `agentic.config.json`; GitHub Copilot CLI é o padrão, Claude Code suportado) | Explora a aplicação, implementa ou atualiza testes e page/component objects. Não inventa intenção, não altera cenários. |
 | **Skills** (`.github/skills/`) | Instruções e padrões de código versionados que o agente lê do repositório. |
 | **Checker** (workflow Guardrails) | Script determinístico no CI que reprova o PR quando assertions são removidas/enfraquecidas, skips são adicionados ou a sincronia cenário↔teste quebra. |
 | **Label** (`assertion-change-approved`) | A exceção assinada pelo QA: transforma uma violação do checker em warning visível quando a mudança é intencional. |
@@ -46,7 +46,11 @@ vivo; os nomes não implicam paridade de cenários ou comportamento.
 
 Pré-requisitos: Node 24 (veja `.nvmrc`; `>=22` também funciona) e, pros
 comandos do agente, o GitHub Copilot CLI ou o Claude Code CLI instalado
-e autenticado.
+e autenticado. Configure seu agente uma vez no `agentic.config.json` na
+raiz do repo (`{ "agent": "copilot" }` ou `{ "agent": "claude" }`) e o
+comando do dia a dia continua o mesmo; `--agent <nome>` fica como
+override pontual. Precedência: flag > arquivo de config > padrão
+(`copilot`).
 
 ```bash
 npm install
@@ -92,8 +96,8 @@ npm run check:assertions # checker desta branch contra a main, como num PR
 4. Rode o launcher:
 
    ```bash
-   npm run agentic-pw -- --sut automation-test-store-local                # Copilot é o padrão
-   npm run agentic-pw -- --agent claude --sut automation-test-store-local # use Claude Code
+   npm run agentic-pw -- --sut automation-test-store-local                # agente do agentic.config.json
+   npm run agentic-pw -- --agent claude --sut automation-test-store-local # override pontual
    ```
 
    O agente explora a aplicação, cria ou atualiza page objects e a

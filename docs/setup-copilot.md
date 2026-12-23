@@ -1,7 +1,9 @@
 # Agent setup: GitHub Copilot CLI
 
 Copilot is the default agent in this framework. With it installed and
-signed in, `npm run agentic-pw` works with no extra flags.
+signed in, `npm run agentic-pw` works with no extra flags. The standing
+choice lives in `agentic.config.json` at the repo root
+(`{ "agent": "copilot" }`); `--agent` overrides it for a single run.
 
 ## Prerequisites
 
@@ -52,7 +54,8 @@ CLI is installed, signed in, and your subscription is active.
 
 ## Run the launcher with Copilot
 
-Copilot is the default, so both forms are equivalent:
+Copilot is the default and the value shipped in `agentic.config.json`,
+so both forms are equivalent:
 
 ```bash
 npm run agentic-pw -- --sut automation-test-store-local

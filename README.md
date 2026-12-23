@@ -20,7 +20,7 @@ merges. The full flow is in [docs/workflow.md](./docs/workflow.md).
 | --- | --- |
 | **QA** | Decides what to test and what to validate. Writes the scenarios, reviews the PR, merges, signs exceptions. |
 | **Launcher** (`npm run agentic-pw`) | Coordinates the run: refuses a dirty tree, creates an `agent/*` branch, invokes the agent, re-runs the tests independently, commits only allowed paths. PR creation is opt-in (`--pr`). |
-| **Agent** (GitHub Copilot CLI by default, Claude Code with `--agent claude`) | Explores the app, implements or updates tests and page/component objects. Does not author intent, does not change scenarios. |
+| **Agent** (selected once in `agentic.config.json`; GitHub Copilot CLI by default, Claude Code supported) | Explores the app, implements or updates tests and page/component objects. Does not author intent, does not change scenarios. |
 | **Skills** (`.github/skills/`) | Versioned instructions and code standards the agent reads from the repo. |
 | **Checker** (Guardrails workflow) | Deterministic CI script that fails the PR when assertions are removed/weakened, skips are added, or scenario↔test sync breaks. |
 | **Label** (`assertion-change-approved`) | The QA's signed exception: turns a checker violation into a visible warning for an intentional change. |
@@ -43,8 +43,12 @@ site; these names do not imply scenario or behavior parity.
 Prerequisites: Node 24 (see `.nvmrc`; `>=22` also works) and, for the
 agent commands, one supported agent CLI with an active subscription:
 [GitHub Copilot CLI](./docs/setup-copilot.md) (default) or
-[Claude Code](./docs/setup-claude.md) (`--agent claude`). Each setup
-guide covers install, sign-in, and verification.
+[Claude Code](./docs/setup-claude.md). Each setup guide covers install,
+sign-in, and verification. Configure your agent once in
+`agentic.config.json` at the repo root (`{ "agent": "copilot" }` or
+`{ "agent": "claude" }`) and the everyday command stays the same;
+`--agent <name>` remains as a one-off override. Precedence:
+flag > config file > default (`copilot`).
 
 ```bash
 npm install
@@ -90,6 +94,9 @@ npm run check:assertions # checker on this branch vs main, like a PR
    ```bash
    npm run agentic-pw -- --sut automation-test-store-local   # omit --sut for every SUT
    ```
+
+   The agent comes from `agentic.config.json`; pass `--agent claude`
+   only to override it for a single run.
 
    The agent explores the app, creates or updates page objects and the
    spec, and runs the tests. The launcher re-runs them independently

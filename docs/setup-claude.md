@@ -1,7 +1,10 @@
 # Agent setup: Claude Code
 
 Claude Code is supported as an alternative agent in this framework.
-Select it explicitly with `--agent claude`; Copilot stays the default.
+Select it once in `agentic.config.json` at the repo root
+(`{ "agent": "claude" }`) and the everyday command stays the same;
+`--agent claude` remains as a one-off override. Copilot stays the
+default when no config selects Claude.
 
 ## Prerequisites
 
@@ -61,7 +64,11 @@ CLI is installed, signed in, and your plan includes Claude Code.
 
 ## Run the launcher with Claude
 
+Set `"agent": "claude"` in `agentic.config.json`, then run the usual
+command — or override for a single run with the flag:
+
 ```bash
+npm run agentic-pw -- --sut automation-test-store-local
 npm run agentic-pw -- --agent claude --sut automation-test-store-local
 ```
 
