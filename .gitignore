@@ -23,3 +23,6 @@ test-results/
 .DS_Store
 *.swp
 
+
+# Compiled unit tests
+.unit-build/

@@ -11,7 +11,8 @@
     "check:assertions": "node src/framework/scripts/check-assertions.cjs",
     "test:assertions": "node --test src/framework/scripts/check-assertions.test.cjs",
     "shop": "node apps/shop/server.mjs",
-    "shop:test": "node --test apps/shop/server.test.mjs"
+    "shop:test": "node --test apps/shop/server.test.mjs",
+    "test:guards": "tsc -p tsconfig.unit.json && node --test .unit-build/src/framework/utils/guarded-actions.test.js"
   },
   "keywords": [
     "playwright",
